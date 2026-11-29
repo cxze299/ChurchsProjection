@@ -216,8 +216,9 @@ class DeckRasterizer(
             pdfDocument = document
             PDFRenderer(document).also { pdfRenderer = it }
         }
-        val mediaBox = pdfDocument!!.getPage(pageIndex).mediaBox
-        val scale = boundedRenderScale(mediaBox.width.toDouble(), mediaBox.height.toDouble(), targetWidthPx).toFloat()
+        val page = pdfDocument!!.getPage(pageIndex)
+        val box = page.cropBox ?: page.mediaBox
+        val scale = boundedRenderScale(box.width.toDouble(), box.height.toDouble(), targetWidthPx).toFloat()
         return renderer.renderImage(pageIndex, scale, ImageType.RGB)
     }
 
@@ -227,7 +228,10 @@ class DeckRasterizer(
     // raises Errors (OutOfMemoryError on an absurd declared length) as well as exceptions.
     @Suppress("TooGenericExceptionCaught")
     private fun renderPowerPointSlide(file: File, slideIndex: Int): BufferedImage {
-        renderPowerPointViaNativePdfOrNull(file, slideIndex)?.let { return it }
+        // On macOS the built-in renderer uses the deck's notation fonts and can display the
+        // first slide without waiting for a separate Office process to finish exporting.
+        val externalFirst = PowerPointDocumentPdf.prefersExternalRendering()
+        if (externalFirst) renderPowerPointViaNativePdfOrNull(file, slideIndex)?.let { return it }
         val show = slideShow ?: PowerPointDeckSupport.open(file).also { slideShow = it }
         val slide = show.slides[slideIndex]
         val pageSize = show.pageSize
@@ -238,10 +242,11 @@ class DeckRasterizer(
             scale = scale,
         )
         return try {
-            slideImage(canvas, show) { graphics ->
+            slideImage(canvas, show, slide) { graphics ->
                 DrawFactory.getInstance(graphics).getDrawable(slide).draw(graphics)
             }
         } catch (t: Throwable) {
+            if (!externalFirst) renderPowerPointViaNativePdfOrNull(file, slideIndex)?.let { return it }
             // POI's DrawSlide walks every shape itself, so anything one of them throws — an
             // oversized embedded picture is the one seen in the field — comes out here having
             // abandoned the rest of the slide. A blank slide mid-service is far worse than a
@@ -253,9 +258,8 @@ class DeckRasterizer(
     }
 
     /**
-     * Track A high-fidelity path: for static PowerPoint decks (including `.ppsx`, `.pps`, `.ppt`),
-     * prefer the cached PDF exported by the host's native Office / WPS / LibreOffice / Keynote
-     * suite whenever available and its page count matches [deck.slideCount] 1:1.
+     * Render from a cached Office export when the deck is static and the exported page count
+     * matches [deck.slideCount] 1:1.
      */
     private fun renderPowerPointViaNativePdfOrNull(file: File, slideIndex: Int): BufferedImage? {
         if (!powerPointPdfAttempted) {
@@ -293,6 +297,7 @@ class DeckRasterizer(
     private fun slideImage(
         canvas: SlideCanvas,
         show: SlideShow<*, *>,
+        slide: Slide<*, *>,
         draw: (Graphics2D) -> Unit,
     ): BufferedImage {
         val image = BufferedImage(canvas.width, canvas.height, BufferedImage.TYPE_INT_ARGB)
@@ -306,6 +311,7 @@ class DeckRasterizer(
             graphics.setRenderingHint(Drawable.FONT_HANDLER, SlideFontRegistry.drawFontManager)
             graphics.setRenderingHint(Drawable.DRAW_FACTORY, SlideDrawFactory)
             graphics.setRenderingHint(DECK_EMBEDDED_FONTS_KEY, PowerPointDeckSupport.embeddedFontsFor(show))
+            graphics.setRenderingHint(Drawable.CURRENT_SLIDE, slide)
             graphics.scale(canvas.scale, canvas.scale)
             draw(graphics)
         } finally {
@@ -331,7 +337,7 @@ class DeckRasterizer(
     ): BufferedImage {
         val shapes: List<Shape<*, *>> = slide.shapes.toList()
         var skipped = emptyList<SkippedDraw<Shape<*, *>>>()
-        val image = slideImage(canvas, show) { graphics ->
+        val image = slideImage(canvas, show, slide) { graphics ->
             val factory = DrawFactory.getInstance(graphics)
             runCatching { slide.background?.let { factory.getDrawable(it).draw(graphics) } }
             if (slide.followMasterGraphics) {
@@ -372,8 +378,9 @@ class DeckRasterizer(
             pdfDocument = document
             PDFRenderer(document).also { pdfRenderer = it }
         }
-        val mediaBox = pdfDocument!!.getPage(pageIndex).mediaBox
-        val scale = boundedRenderScale(mediaBox.width.toDouble(), mediaBox.height.toDouble(), targetWidthPx).toFloat()
+        val page = pdfDocument!!.getPage(pageIndex)
+        val box = page.cropBox ?: page.mediaBox
+        val scale = boundedRenderScale(box.width.toDouble(), box.height.toDouble(), targetWidthPx).toFloat()
         return renderer.renderImage(pageIndex, scale, ImageType.RGB)
     }
 

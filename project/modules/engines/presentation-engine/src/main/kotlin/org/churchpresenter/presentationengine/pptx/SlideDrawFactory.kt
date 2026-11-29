@@ -120,6 +120,8 @@ private const val PERCENT = 100.0
 
 /** PowerPoint's single line height, as a multiple of the line's largest font size. */
 private const val SINGLE_LINE_HEIGHT = 1.2
+private const val MAX_NORMAL_DESCENT_RATIO = 0.35
+private const val OVERSIZED_DESCENT_BASELINE_RATIO = 0.95
 
 /**
  * A line whose height is [SINGLE_LINE_HEIGHT] times its largest font size.
@@ -134,7 +136,9 @@ private class PowerPointLine(
     layout: TextLayout,
     private val text: AttributedString,
 ) : DrawTextFragment(layout, text) {
-    private val leading: Float? = largestFontSize(text)?.let { size ->
+    private val fontSize: Double? = largestFontSize(text)
+
+    private val leading: Float? = fontSize?.let { size ->
         (size * SINGLE_LINE_HEIGHT - layout.ascent - layout.descent).toFloat()
     }
 
@@ -145,7 +149,16 @@ private class PowerPointLine(
 
     override fun setPosition(x: Double, y: Double) {
         drawX = x
-        drawY = y + getLeading()
+        val size = fontSize
+        // Musical score fonts such as JianPu carry oversized ascent+descent (~3× em, with descent
+        // ~0.85× em for low-octave slurs/dots); subtracting full descent from 1.2× size pulls the
+        // baseline up near the top of the box and collides with the lyric row above.
+        val verticalOffset = if (size != null && layout.descent > size * MAX_NORMAL_DESCENT_RATIO) {
+            (size * OVERSIZED_DESCENT_BASELINE_RATIO - layout.ascent).toFloat()
+        } else {
+            getLeading()
+        }
+        drawY = y + verticalOffset
         super.setPosition(drawX, drawY)
     }
 

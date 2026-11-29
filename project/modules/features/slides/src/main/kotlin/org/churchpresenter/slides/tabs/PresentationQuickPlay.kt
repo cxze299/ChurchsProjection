@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.churchpresenter.slides.viewmodel.HymnQuickPlay
@@ -49,6 +50,10 @@ internal fun PresentationTabScope.PresentationQuickPlay(viewModel: PresentationV
     val root = File(appSettings.presentationStorageDirectory)
     val roots = appSettings.resourceDirectories(ResourceDirectory.PRESENTATIONS).map(::File)
     var query by remember { mutableStateOf("") }
+    var queryFieldFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(queryFieldFocused, query) {
+        quickPlayQueryFocused = queryFieldFocused && query.isNotEmpty()
+    }
     val results = remember(documents, query, settings.quickPlayBook, settings.quickPlayFormat, roots) {
         HymnQuickPlay.find(documents, root, query, settings.quickPlayBook, settings.quickPlayFormat, roots)
     }
@@ -82,6 +87,7 @@ internal fun PresentationTabScope.PresentationQuickPlay(viewModel: PresentationV
             pending = null
             if (viewModel.loadError == null && viewModel.slideFiles.isNotEmpty()) {
                 presenterManager?.let { goLive(viewModel, it) }
+                focusRequester.requestFocus()
             }
         }
     }
@@ -95,7 +101,9 @@ internal fun PresentationTabScope.PresentationQuickPlay(viewModel: PresentationV
                 onValueChange = { query = it },
                 label = { Text(stringResource(Res.string.hymn_quick_query)) },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { queryFieldFocused = it.isFocused },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { search() }),
             )
@@ -107,6 +115,7 @@ internal fun PresentationTabScope.PresentationQuickPlay(viewModel: PresentationV
                 pending = null
                 viewModel.previewPresentation(file)
             }
+            focusRequester.requestFocus()
         }
     }
 }

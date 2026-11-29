@@ -60,8 +60,10 @@ internal class PresentationTabScope(
     val wentLive: (ScheduleItem) -> Unit,
     val presentationFileDialogTitle: String,
     showRemoteDialogState: MutableState<Boolean>,
+    quickPlayQueryFocusedState: MutableState<Boolean>,
 ) {
     var showRemoteDialog by showRemoteDialogState
+    var quickPlayQueryFocused by quickPlayQueryFocusedState
 
     // Step-aware navigation: while the live output is showing exactly the selected slide of the
     // selected deck, next/prev first advances/rewinds its build steps (PowerPoint click

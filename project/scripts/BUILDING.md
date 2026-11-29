@@ -20,6 +20,16 @@
 
 本机如需额外的 Gradle 仓库配置，可设置 `CHURCHPRESENTER_GRADLE_INIT` 为本机 init script 路径；脚本不会将该配置上传。
 
+## Mac 本机验证构建
+
+在 Apple Silicon 或 Intel Mac 上，从仓库根目录执行：
+
+```bash
+./project/Build-Mac.sh 1.0.13
+```
+
+需要 JDK 21 和 Xcode 命令行工具。脚本使用当前源码和本机架构，通过 `:composeApp:packageFastDmg` 生成 App 与 DMG，验证 App 版本、签名及 DMG 完整性，并输出两个文件的路径。产物位于 `project/composeApp/build/compose/binaries/main/`，构建日志位于 `project/composeApp/build/local-build-logs/`。版本号使用完整的三段格式，本机验证时可使用已安装版本的下一补丁号。可通过 `CHURCHPRESENTER_GRADLE_INIT` 指定本机 Gradle 初始化脚本，也可保存在 Gradle 用户目录下的 `churchpresenter/local-macos.init.gradle`。
+
 ## Mac 构建缓存
 
 CMD 统一复用 `codex/build-release` 构建分支，使两种 Mac runner 能读取各自上一次构建保存的 Gradle 依赖、转换结果及编译缓存。不同时间戳分支之间无法共享这些分支缓存。

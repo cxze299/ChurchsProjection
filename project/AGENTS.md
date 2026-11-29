@@ -16,6 +16,7 @@
 - 三平台构建由本地 project/Build-All.cmd 手动发起：默认本地构建 Windows，显式调度 Actions 打包 macOS M-Silicon 与 Intel；推送源码不自动打包，三平台使用同一源码与版本号。
 - macOS 安装包使用仓库根目录 `.github/workflows/build.yml` 的 macOS runner 构建，交付时分别报告各平台的构建结果与可下载产物；遇到权限、签名或运行环境阻塞时明确说明。
 - 使用 `:composeApp:createDistributable` 的标准输出目录。
+- 在本机 Mac 完成功能修改及验证后，自动运行 `project/Build-Mac.sh <版本号>` 构建本机架构的新版本，并报告本机产物路径。此流程用于本机验证。
 - 用户已授权完整工程迁入 project/；固定软件入口更新为 `D:\churchpre\project\composeApp\build\compose\binaries\main\app\ChurchPresenter\ChurchPresenter.exe`，后续功能更新同一入口。
 - 禁止为各个功能另建 `test-app*` 等独立软件输出目录。
 - 遵循项目现有 `AGENT.md`，文件读取先定位再局部读取，忽略依赖、编译产物和日志。

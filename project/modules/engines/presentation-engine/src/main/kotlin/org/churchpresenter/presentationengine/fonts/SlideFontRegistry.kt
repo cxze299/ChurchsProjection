@@ -43,6 +43,33 @@ object SlideFontRegistry {
     private val systemFontFileIndex =
         FontFileIndex({ systemFontDirs }, FONT_SCAN_DEPTH) { normalizeName(it.nameWithoutExtension) }
 
+    /** Normalized file name → font file discovered alongside presentation libraries (`Fonts/`, etc.). */
+    private val discoveredFontFiles = ConcurrentHashMap<String, File>()
+    private val scannedDeckDirs = ConcurrentHashMap.newKeySet<String>()
+    private val companionFontDirNames = setOf("fonts", "font", "字体", "使用说明")
+
+    // On macOS a family-name lookup uses CoreText's implicit Symbol encoding. A file-backed
+    // face keeps the TTF cmap available to AWT for the deck's original note characters.
+    private val macNotationFaces = ConcurrentHashMap<String, List<Font>>()
+    private val macNotationFamilies = mapOf(
+        "simpmusicbase" to "SimpMusic Base",
+        "simpmusicbasepsmt" to "SimpMusic Base",
+        "simpmusicaccent" to "SimpMusic Accent",
+        "simpmusicaccentpsmt" to "SimpMusic Accent",
+        "jianpu" to "JianPu",
+        "jianpubold" to "JianPu Bold",
+        "jianpu251" to "JianPu 2.5.1",
+    )
+
+    internal fun macNotationFace(typeface: String, bold: Boolean): Font? {
+        if (!System.getProperty("os.name", "").startsWith("Mac", ignoreCase = true)) return null
+        val family = macNotationFamilies[normalizeName(typeface)] ?: return null
+        val file = findSystemFontFile(family, bold) ?: return null
+        return macNotationFaces.computeIfAbsent(file.absolutePath) {
+            runCatching { Font.createFonts(file).toList() }.getOrDefault(emptyList())
+        }.firstOrNull()
+    }
+
     /**
      * Office-font substitution preferences. First installed candidate wins; every list ends in a
      * family bundled with the app (registered via [registerFontStream]) so slides never fall back
@@ -85,16 +112,40 @@ object SlideFontRegistry {
         "nsimsun" to songti,
         "宋体" to songti,
         "新宋体" to songti,
+        "stzhongsong" to listOf("STZhongsong", "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC"),
+        "华文中宋" to listOf("STZhongsong", "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC"),
+        "華文中宋" to listOf("STZhongsong", "SimSun", "Songti SC", "STSong", "Noto Serif CJK SC"),
         "simhei" to heiti,
         "黑体" to heiti,
+        "fzdahei-b02" to heiti,
+        "方正大黑" to heiti,
+        "fzhei-b01s" to heiti,
+        "fzhei-b01" to heiti,
+        "方正黑体简体" to heiti,
+        "方正黑体_gbk" to heiti,
+        "文鼎cs中黑" to heiti,
         "kaiti" to kaiti,
         "kaiti_gb2312" to kaiti,
         "楷体" to kaiti,
         "楷体_gb2312" to kaiti,
+        "fzzj-htzkjf" to kaiti,
+        "hanwangwcl10" to kaiti,
         "fangsong" to fangsong,
         "fangsong_gb2312" to fangsong,
+        "stfangsong" to fangsong,
         "仿宋" to fangsong,
         "仿宋_gb2312" to fangsong,
+        "华文仿宋" to fangsong,
+        "華文仿宋" to fangsong,
+        "stxinwei" to listOf("STXinwei", "STKaiti", "Kaiti SC", "Songti SC"),
+        "华文新魏" to listOf("STXinwei", "STKaiti", "Kaiti SC", "Songti SC"),
+        "華文新魏" to listOf("STXinwei", "STKaiti", "Kaiti SC", "Songti SC"),
+        "+mn-ea" to yahei,
+        "+mj-ea" to yahei,
+        "+mn-lt" to listOf("Carlito", "Open Sans", "Arial"),
+        "+mj-lt" to listOf("Carlito", "Open Sans", "Arial"),
+        "+mn-cs" to listOf("Carlito", "Open Sans", "Arial"),
+        "+mj-cs" to listOf("Carlito", "Open Sans", "Arial"),
         "microsoft yahei" to yahei,
         "微软雅黑" to yahei,
         "微軟雅黑" to yahei,
@@ -275,12 +326,59 @@ object SlideFontRegistry {
         val base = normalizeName(family)
         if (base.isEmpty()) return null
         val boldKeys = listOf("${base}bold", "${base}bd", "${base}b")
-        val regularKeys = listOf(base, "${base}regular")
+        val regularKeys = buildList {
+            add(base)
+            add("${base}regular")
+            if (base == "jianpu") add("jianpu251")
+        }
         val keys = if (wantBold) boldKeys + regularKeys else regularKeys
         for (key in keys) {
             systemFontFileIndex.find(key)?.let { return it }
+            discoveredFontFiles[key]?.let { return it }
         }
         return null
+    }
+
+    /**
+     * Registers font files bundled alongside a presentation library (`Fonts/`, `使用说明/`, or top-level
+     * `.ttf`/`.otf`/`.ttc` files in [deckFile]'s directory and up to two parent directories). Each
+     * ancestor directory is scanned at most once per JVM run.
+     */
+    fun registerDeckDirectoryFonts(deckFile: File) {
+        var dir = runCatching { deckFile.canonicalFile.parentFile }.getOrNull() ?: deckFile.parentFile
+        repeat(3) {
+            val current = dir ?: return
+            val canonical = current.path
+            if (scannedDeckDirs.add(canonical) && current.isDirectory) {
+                current.listFiles().orEmpty().forEach { child ->
+                    if (child.isFile && child.extension.lowercase() in FontFileIndex.FONT_FILE_EXTENSIONS) {
+                        registerCompanionFontFile(child)
+                    } else if (child.isDirectory && child.name.lowercase() in companionFontDirNames) {
+                        child.walkTopDown().maxDepth(FONT_SCAN_DEPTH)
+                            .filter { it.isFile && it.extension.lowercase() in FontFileIndex.FONT_FILE_EXTENSIONS }
+                            .forEach(::registerCompanionFontFile)
+                    }
+                }
+            }
+            dir = current.parentFile
+        }
+    }
+
+    private fun registerCompanionFontFile(fontFile: File) {
+        discoveredFontFiles.putIfAbsent(normalizeName(fontFile.nameWithoutExtension), fontFile)
+        try {
+            if (fontFile.extension.equals("dfont", ignoreCase = true)) {
+                forEachMacFontResource(fontFile) { registerFontStream(it) }
+                return
+            }
+            val fonts = Font.createFonts(fontFile)
+            val graphics = GraphicsEnvironment.getLocalGraphicsEnvironment()
+            for (font in fonts) {
+                graphics.registerFont(font)
+                indexFamily(font)
+            }
+        } catch (_: Exception) {
+        }
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────
@@ -370,7 +468,9 @@ object SlideFontRegistry {
             if (knownSymbolFonts.contains(rawName)) return super.mapFontCharset(graphics, fontInfo, string)
             val key = rawName.lowercase()
             val deckFonts = graphics?.getRenderingHint(DECK_EMBEDDED_FONTS_KEY) as? Map<*, *>
-            if (deckFonts?.containsKey(key) == true || availableFamilies.containsKey(key)) {
+            if (deckFonts?.containsKey(key) == true || availableFamilies.containsKey(key) ||
+                macNotationFace(rawName, bold = false) != null
+            ) {
                 return string
             }
             return super.mapFontCharset(graphics, fontInfo, string)

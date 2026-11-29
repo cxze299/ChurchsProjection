@@ -186,6 +186,13 @@ class PptxLineBreakingTest {
     }
 
     @Test
+    fun `consecutive soft line breaks keep their empty spacer lines`() {
+        withBox(300.0, "First line\n\nSecond line") { box ->
+            assertEquals(3, lineCount(box), "double soft line break must keep an empty spacer line between lyric rows")
+        }
+    }
+
+    @Test
     fun `a justified line reaches the right edge of its box`() {
         val text = "mmm mmm mmm mmm mmm mmm"
         val width = 200.0
@@ -267,6 +274,39 @@ class PptxLineBreakingTest {
             } finally {
                 measuring.dispose()
             }
+        }
+    }
+
+    @Test
+    fun `consecutive soft line breaks keep an empty line between lyric rows`() {
+        XMLSlideShow().use { ppt ->
+            val box = ppt.createSlide().createTextBox()
+            box.anchor = Rectangle2D.Double(0.0, 0.0, 600.0, 400.0)
+            box.leftInset = 0.0
+            box.rightInset = 0.0
+            box.clearText()
+            val paragraph = box.addNewTextParagraph()
+            paragraph.addNewTextRun().apply {
+                setText("离弃宝座，撇下王冕")
+                fontSize = size
+                fontFamily = Font.SANS_SERIF
+            }
+            paragraph.addLineBreak().apply { fontSize = size }
+            paragraph.addLineBreak().apply { fontSize = size }
+            paragraph.addNewTextRun().apply {
+                setText("但伯利恒并无房间")
+                fontSize = size
+                fontFamily = Font.SANS_SERIF
+            }
+            assertEquals(3, lineCount(box), "two text rows plus one blank row between them")
+        }
+    }
+
+    @Test
+    fun `a non-wrapping text box stays on a single line even when wider than its anchor`() {
+        withBox(60.0, "James H. Burke 1855-1901") { box ->
+            box.wordWrap = false
+            assertEquals(1, lineCount(box), "wrap=none should not wrap onto multiple lines")
         }
     }
 }

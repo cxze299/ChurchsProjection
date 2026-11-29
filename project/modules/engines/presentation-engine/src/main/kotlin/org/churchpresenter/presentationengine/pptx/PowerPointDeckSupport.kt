@@ -1,7 +1,10 @@
 package org.churchpresenter.presentationengine.pptx
 
 import org.apache.poi.EncryptedDocumentException
+import org.apache.poi.ddf.EscherClientAnchorRecord
 import org.churchpresenter.presentationengine.fonts.SlideFontRegistry
+import org.apache.poi.hslf.usermodel.HSLFGroupShape
+import org.apache.poi.hslf.usermodel.HSLFShape
 import org.apache.poi.hslf.usermodel.HSLFSlideShow
 import org.apache.poi.openxml4j.opc.PackagePart
 import org.apache.poi.sl.usermodel.Placeholder
@@ -19,8 +22,11 @@ import org.churchpresenter.presentationengine.model.SlideTransitionSpec
 import org.churchpresenter.presentationengine.model.Timeline
 import org.churchpresenter.presentationengine.timeline.TimelineCompiler
 import java.awt.Font
+import java.awt.geom.Rectangle2D
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Collections
 import java.util.Locale
 import java.util.WeakHashMap
@@ -73,9 +79,15 @@ internal object PowerPointDeckSupport {
      */
     fun open(file: File, registerFonts: Boolean = true): SlideShow<*, *> {
         PoiLimits.apply()
-        if (registerFonts) SlideFontRegistry.initialize()
+        if (registerFonts) {
+            SlideFontRegistry.initialize()
+            SlideFontRegistry.registerDeckDirectoryFonts(file)
+        }
         return SlideShowFactory.create(file, null, true)
-            .also { if (registerFonts) registerEmbeddedFonts(it) }
+            .also { show ->
+                (show as? HSLFSlideShow)?.let(::fixHslfLargeClientAnchors)
+                if (registerFonts) registerEmbeddedFonts(show)
+            }
             .also { show ->
                 (show as? XMLSlideShow)?.let {
                     preferEquationFallbacks(it)
@@ -83,6 +95,53 @@ internal object PowerPointDeckSupport {
                     addMissingFillRects(it)
                 }
             }
+    }
+
+    private const val LARGE_CLIENT_ANCHOR_BYTES = 24
+    private const val ESCHER_HEADER_BYTES = 8
+    private const val LARGE_CLIENT_ANCHOR_PAYLOAD_BYTES = 16
+    private const val HSLF_MASTER_UNITS_PER_PT = 8.0
+
+    /**
+     * Fixes 16-byte `[MS-PPT] §2.7.2 OfficeArtClientAnchor` (`RectStruct`: four little-endian
+     * `int32`s `left, top, right, bottom` in 1/576-inch master units). Apache POI 5.5.1 mistakes
+     * non-8-byte `EscherClientAnchorRecord` payloads for Excel's 18-byte cell anchor and collapses
+     * full-slide pictures and negative-offset text boxes to near-zero dimensions.
+     */
+    private fun fixHslfLargeClientAnchors(show: HSLFSlideShow) {
+        fun fixShapes(shapes: List<HSLFShape>) {
+            for (shape in shapes) {
+                if (shape is HSLFGroupShape) {
+                    runCatching { fixShapes(shape.shapes) }
+                }
+                val ca = shape.spContainer
+                    ?.getChildById(EscherClientAnchorRecord.RECORD_ID) as? EscherClientAnchorRecord
+                    ?: continue
+                if (ca.recordSize != LARGE_CLIENT_ANCHOR_BYTES) continue
+                runCatching {
+                    val raw = ca.serialize()
+                    if (raw.size >= LARGE_CLIENT_ANCHOR_BYTES) {
+                        val buf = ByteBuffer.wrap(raw, ESCHER_HEADER_BYTES, LARGE_CLIENT_ANCHOR_PAYLOAD_BYTES)
+                            .order(ByteOrder.LITTLE_ENDIAN)
+                        val left = buf.int
+                        val top = buf.int
+                        val right = buf.int
+                        val bottom = buf.int
+                        if (right >= left && bottom >= top) {
+                            shape.anchor = Rectangle2D.Double(
+                                left / HSLF_MASTER_UNITS_PER_PT,
+                                top / HSLF_MASTER_UNITS_PER_PT,
+                                (right - left) / HSLF_MASTER_UNITS_PER_PT,
+                                (bottom - top) / HSLF_MASTER_UNITS_PER_PT,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        show.slideMasters.forEach { master -> runCatching { fixShapes(master.shapes) } }
+        show.titleMasters.forEach { master -> runCatching { fixShapes(master.shapes) } }
+        show.slides.forEach { slide -> runCatching { fixShapes(slide.shapes) } }
     }
 
     /**

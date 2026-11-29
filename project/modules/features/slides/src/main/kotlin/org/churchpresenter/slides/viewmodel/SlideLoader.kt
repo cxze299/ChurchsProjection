@@ -242,8 +242,10 @@ internal class SlideLoader(
     }
 
     private fun renderWidth(): Int =
-        appSettings?.projectionSettings?.getAssignment(0)?.targetBoundsW?.takeIf { it > 0 }
-            ?: DeckRasterizer.DEFAULT_TARGET_WIDTH_PX
+        maxOf(
+            appSettings?.projectionSettings?.getAssignment(0)?.targetBoundsW?.takeIf { it > 0 } ?: 0,
+            DeckRasterizer.DEFAULT_TARGET_WIDTH_PX,
+        )
 
     /**
      * The deck as exposed to playback. Keynote animation rides on a reverse-engineered parser,

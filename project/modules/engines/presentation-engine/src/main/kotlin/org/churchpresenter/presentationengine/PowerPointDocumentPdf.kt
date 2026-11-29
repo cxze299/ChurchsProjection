@@ -10,13 +10,14 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Converts PowerPoint decks (`.ppsx`, `.pps`, `.ppt`, `.pptx`, ...) to cached PDFs using an
- * installed native office suite (Microsoft PowerPoint / WPS Presentation / LibreOffice / Keynote)
+ * installed native office suite (Microsoft PowerPoint / WPS Presentation / LibreOffice)
  * so musical scores, embedded subset fonts, equations, tabs, and WMF/EMF metafiles render with
  * native layout fidelity. Returns `null` whenever no converter is available or conversion fails so
  * [DeckRasterizer] can fall back seamlessly to the in-JVM POI engine.
  */
 internal object PowerPointDocumentPdf {
     private const val CONVERSION_TIMEOUT_SECONDS = 90L
+    private const val MAC_PDF_CACHE_VERSION = "mac-libreoffice-v1"
     private const val EXTERNAL_PDF_PROPERTY = "churchpresenter.pptx.externalPdf"
     private val conversionLock = Any()
     private val failedIdentities = ConcurrentHashMap.newKeySet<String>()
@@ -40,6 +41,8 @@ internal object PowerPointDocumentPdf {
         if (converterOverride != null) return true
         return !runningUnderUnitTest
     }
+
+    fun prefersExternalRendering(): Boolean = !isMac() || java.lang.Boolean.getBoolean(EXTERNAL_PDF_PROPERTY)
 
     fun convertOrNull(file: File): File? {
         if (!isEnabled() || !file.isFile) return null
@@ -79,7 +82,9 @@ internal object PowerPointDocumentPdf {
 
     fun cacheFile(file: File): File {
         val key = "${SlideDiskCache.idFor(file.canonicalPath)}_${file.lastModified()}_${file.length()}"
-        return File(File(cacheBaseDir, key), "deck.pdf")
+        // Pre-existing PDFs may have been exported by Keynote with substituted score glyphs.
+        val root = if (isMac()) File(cacheBaseDir, MAC_PDF_CACHE_VERSION) else cacheBaseDir
+        return File(File(root, key), "deck.pdf")
     }
 
     internal fun clearFailureCache() {
@@ -89,26 +94,18 @@ internal object PowerPointDocumentPdf {
     private fun fileIdentity(file: File): String =
         "${file.canonicalPath}:${file.lastModified()}:${file.length()}"
 
+    private fun isMac(): Boolean = System.getProperty("os.name", "").startsWith("Mac", ignoreCase = true)
+
     private fun render(file: File, work: File): File? {
         converterOverride?.let { return it(file, work) }
         val os = System.getProperty("os.name", "").lowercase()
-        return when {
-            os.contains("win") -> renderOnWindows(file, work)
-            os.contains("mac") -> renderOnMac(file, work)
-            else -> convertWithLibreOffice(file, work)
-        }
+        return if (os.contains("win")) renderOnWindows(file, work) else convertWithLibreOffice(file, work)
     }
 
     private fun renderOnWindows(file: File, work: File): File? {
         // Prefer native PowerPoint / WPS Presentation on Windows for exact CJK score & font fidelity.
         convertWithWindowsCom(file, work)?.let { return it }
         return convertWithLibreOffice(file, work)
-    }
-
-    private fun renderOnMac(file: File, work: File): File? {
-        // LibreOffice runs fully headless on macOS; fall back to Keynote AppleScript if installed.
-        convertWithLibreOffice(file, work)?.let { return it }
-        return convertWithMacKeynote(file, work)
     }
 
     private fun convertWithWindowsCom(file: File, work: File): File? {
@@ -127,29 +124,12 @@ internal object PowerPointDocumentPdf {
             "-env:UserInstallation=$profile",
             "--headless",
             "--convert-to",
-            "pdf",
+            "pdf:impress_pdf_Export",
             "--outdir",
             work.absolutePath,
             file.absolutePath,
         )
         val output = File(work, "${file.nameWithoutExtension}.pdf")
-        return if (runProcess(builder) && output.isFile && output.length() > 0) output else null
-    }
-
-    private fun convertWithMacKeynote(file: File, work: File): File? {
-        val keynoteApp = listOf(
-            File("/Applications/Keynote.app"),
-            File("${System.getProperty("user.home")}/Applications/Keynote.app"),
-        ).firstOrNull { it.isDirectory } ?: return null
-        val output = File(work, "deck.pdf")
-        val builder = ProcessBuilder(
-            "osascript",
-            "-e",
-            MAC_KEYNOTE_EXPORT_SCRIPT,
-            keynoteApp.absolutePath,
-            file.absolutePath,
-            output.absolutePath,
-        )
         return if (runProcess(builder) && output.isFile && output.length() > 0) output else null
     }
 
@@ -165,10 +145,10 @@ internal object PowerPointDocumentPdf {
             "/opt/homebrew/bin/soffice",
             "/usr/local/bin/soffice",
             "/usr/bin/soffice",
-        ) + System.getenv("PATH").orEmpty().split(File.pathSeparator).flatMap {
+        ) + System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }.flatMap {
             listOf(File(it, "soffice").path, File(it, "soffice.com").path, File(it, "soffice.exe").path)
         }
-        return candidates.firstOrNull { File(it).isFile }
+        return candidates.firstOrNull { File(it).isFile && File(it).canExecute() }
     }
 
     private fun runProcess(builder: ProcessBuilder): Boolean {
@@ -200,17 +180,5 @@ internal object PowerPointDocumentPdf {
             if (${'$'}null -ne ${'$'}presentation) { try { ${'$'}presentation.Close() } catch { } }
             if (${'$'}null -ne ${'$'}office) { try { ${'$'}office.Quit() } catch { } }
         }
-    """.trimIndent()
-
-    private val MAC_KEYNOTE_EXPORT_SCRIPT = """
-        on run argv
-            set srcPath to item 2 of argv
-            set dstPath to item 3 of argv
-            tell application "Keynote"
-                set doc to open (POSIX file srcPath)
-                export doc to (POSIX file dstPath) as PDF
-                close doc saving no
-            end tell
-        end run
     """.trimIndent()
 }

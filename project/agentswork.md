@@ -1,6 +1,6 @@
 # ChurchsProjection 协同工作档案
 
-更新日期：2026-11-26。共同维护者：Codex、Antigravity。项目负责人：cxze299。
+更新日期：2026-11-28。共同维护者：Codex、Antigravity。项目负责人：cxze299。
 
 本文件汇集本会话的项目需求、用户选择、当前实现、协作规则、构建发布流程及验证记录。仓库根目录 `agentswork.md` 为主要维护文件，`project/agentswork.md` 保存相同内容，便于从工程目录开始工作的代理读取。本文中的源码路径均相对仓库根目录。
 
@@ -110,7 +110,7 @@ mtfy 5 12 5 qsl 6 7 8
 - 顶部上屏操作统一使用软件现有按钮；搜索框旁的重复投屏按钮已移除，筛选、资源和放映选项按现有界面控件布局。
 - Windows 上可用 Word、WPS 或 LibreOffice 转换 Word 文稿。macOS 上支持从系统或用户“应用程序”目录启动 LibreOffice。
 
-- PowerPoint 投影保留文稿字符间距（覆盖 `.ppsx`/`.pptx` 与 `.pps`/`.ppt` 二进制格式），可读取 `.pps`、`.ppsx`、`.ppt` 的 EOT/MTX/ODTTF 内嵌字体并按文稿隔离同名子集字体，探测乐谱符号字体 PUA 字形并恢复 WMF/EMF GB18030 中文乱码字体名。静态 PowerPoint 演示文稿双端优先通过 `PowerPointDocumentPdf`（Windows PowerPoint/WPS COM 或 LibreOffice；macOS LibreOffice 或 Keynote）导出缓存 PDF 高保真渲染，不可用时自动回退至内置 POI 引擎。
+- PowerPoint 投影保留文稿字符间距（覆盖 `.ppsx`/`.pptx` 与 `.pps`/`.ppt` 二进制格式），可读取 `.pps`、`.ppsx`、`.ppt` 的 EOT/MTX/ODTTF 内嵌字体并按文稿隔离同名子集字体，探测乐谱符号字体 PUA 字形并恢复 WMF/EMF GB18030 中文乱码字体名。静态 PowerPoint 演示文稿优先通过 `PowerPointDocumentPdf` 导出并缓存 PDF（Windows PowerPoint/WPS COM 或 LibreOffice；macOS 无界面 LibreOffice），不可用时自动回退至内置 POI 引擎。macOS 内置渲染直接选用文稿内嵌或本机的 SimpMusic、JianPu 字体字形，避免系统按 Symbol 字体把简谱替换成希腊字母。
 - PowerPoint 简谱的公式拍号支持单形状与组合形状兼容回退，简谱符号框（覆盖 `.ppsx`/`.pps`/`.ppt`）按独立符号框底部定位，同时支持 `normAutofit` 自动缩排与真实水平制表位对齐。
 
 ### 3.6 投影窗口、屏幕选择与预览
@@ -216,6 +216,8 @@ mtfy 5 12 5 qsl 6 7 8
 - Git 提交使用用户已有身份，提交和 PR 中保持项目内容说明，不添加代理署名。
 
 ### 5.3 本机命令与依赖
+
+在本机 Mac 完成功能修改与验证后，自动运行 `project/Build-Mac.sh <版本号>` 构建当前架构的 App 和 DMG，产物使用标准 Compose 输出目录。本机 1.0.13 使用项目锁定的 JBR 21，并复用原安装包中的 FFmpeg，应对固定下载地址失效。
 
 本机需要 JDK 21、Python 3、Git 和已登录的 GitHub CLI。既有本机 JDK 记录为 `C:\Users\Administrator\AppData\Local\ChurchPresenterTools\jdk-21.0.13+9`，执行时以实际 `jdk-21*` 工具目录为准。
 
@@ -353,12 +355,14 @@ P12 导出文件和 P8 密钥按照工作流要求编码后配置。证书签名
 
 ## 九、当前协作状态与后续维护
 
+2026-11-28，Codex 本机复现 macOS 静态 PowerPoint 首屏等待 LibreOffice 超时，改为内置渲染优先，外部 PDF 回退，并提升幻灯片缓存版本。修改范围为演示引擎的 `DeckRasterizer.kt`、`PowerPointDocumentPdf.kt`、`SlideDiskCache.kt`、相关回归测试和记录。PowerPoint 双轨、文稿格式与缓存测试通过。验证语料 7,858 份、33,087 页，均可载入和生成画面，包含原始空白页及一份嵌入对象预览降级。WPS 重启后重新读取 SimpMusic 字体，实测 PPT、PPS 和 PPTX 全屏放映。修复 805 目录 30 个相对路径，以及 638 第一调的嵌入对象预览压缩兼容问题。Apple Silicon 1.0.15 App 和 DMG 已构建并校验，40 项测试通过，使用应用包中的演示引擎复测三种格式及修复后的嵌入对象。WPS 主页跨文稿跳转与本机新版桌面窗口复测仍待核验。当前目录为本机源码副本，无 Git 工作树。
+
 | 项目 | 状态 |
 | --- | --- |
-| 最近完成任务 | 2026-11-26，由 Codex 同步本会话的项目信息与共同管理规则 |
-| 本次验证 | 两份正文一致；30 项必要信息、44 个源码路径、两段 PowerShell 语法、协作入口及工作流说明检查通过 |
-| 本次文件范围 | 根目录与工程目录的 agentswork.md、协作读取入口及 changelog |
-| 本次应用功能范围 | 保持现有功能实现，更新共同维护资料 |
+| 最近完成任务 | 2026-11-29，由 Antigravity 深度修复 `会务投影图片版2.0` 中二进制 `.pps`/`.ppt` 快速展示文稿（含 `05 选本新版712首` 全部 714 份 `.pps`）及 `.pptx` 的逐字间距、悬挂标点与换行排版问题 |
+| 本次验证 | 新增 `groupshape.metroBlob` 逐字间距与 `lstStyle` 悬挂标点回归测试，通过 `PowerPointScoreAndDualTrackTest`（12 项）、`org.churchpresenter.presentationengine.pptx.*` 及 `:composeApp:compileKotlinJvm`；全量扫描 `05 选本新版712首` 714 份 `.pps`（2,666 页、12,753 个 `metroBlob` 形状、10,320 个歌词段落），`metroBlob` 字符对齐率 100%，意外折行降至 0，并目视核对 `001.pps`、`004.pps`、`007.pps`、`011.pps`、`550.pps`、`676..pps`、`收我此生作奉献.pps`、`712首/004 永远不渴.pptx`、`853快速/001.pps`、`选本诗歌805快速/001.pps` |
+| 本次文件范围 | `HslfMetroTextLayout.kt`、`KernedParagraph.kt`、`SlideDiskCache.kt`（缓存版本 `14`）、`PowerPointScoreAndDualTrackTest.kt`、`CHANGELOG.md` 及两份 `agentswork.md` |
+| 本机与发布状态 | 从当前源码在本机生成 Apple Silicon 1.0.16 App 与 DMG（`Build-Mac.sh 1.0.16`），App ad hoc 签名与 DMG 校验通过；已安装的 `/Applications/ChurchPresenter.app` 未自动替换，需用户关闭旧版后替换启动 |
 | 共享责任 | Codex 与 Antigravity 接手任务前读取本文，完成关键修改后同步更新两份文件 |
 | 后续任务来源 | 用户的新需求、实际测试反馈及当前任务中发现的必要问题 |
 

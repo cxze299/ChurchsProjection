@@ -43,7 +43,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +170,7 @@ fun PresentationTab(
 ) {
     val scope = rememberCoroutineScope()
     val showRemoteDialogState = remember { mutableStateOf(false) }
+    val quickPlayQueryFocusedState = remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     // Focus-lost rescue (banner + window-focus watch + AWT heal) — the full, hands-on
     // verified machinery lives in composables/FocusLostRescue.kt; shared with Bible/Songs.
@@ -213,6 +217,7 @@ fun PresentationTab(
             wentLive = wentLive,
             presentationFileDialogTitle = presentationFileDialogTitle,
             showRemoteDialogState = showRemoteDialogState,
+            quickPlayQueryFocusedState = quickPlayQueryFocusedState,
         )
     }
     with(tab) {
@@ -237,6 +242,15 @@ fun PresentationTab(
                 // The whole tab takes the arrow keys; Tab landing on it is shown by a ring just inside it.
                 .keyboardFocusRing(RectangleShape, inset = true)
                 .focusable()
+                .onPreviewKeyEvent { keyEvent ->
+                    if (!quickPlayQueryFocused && keyEvent.type == KeyEventType.KeyDown &&
+                        (goesBack(shortcuts, keyEvent) || goesForward(shortcuts, keyEvent))
+                    ) {
+                        handleKey(viewModel, keyEvent)
+                    } else {
+                        false
+                    }
+                }
                 .onKeyEvent { keyEvent ->
                     shortcuts.handleGoLiveKey(keyEvent, rootFocused, canGoLive) {
                         presenterManager?.let { goLive(viewModel, it) }

@@ -9,7 +9,9 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 
 /**
  * Thrown when a [SlideDiskCache.Writer] is asked to keep writing an entry that another writer (or
@@ -55,7 +57,8 @@ class SlideDiskCache(
          * **Bump it in the same commit as any change to what a rendered slide looks like** —
          * layout, fonts, colour, fidelity gating. It costs one re-render per cached deck.
          */
-        const val RENDERER_VERSION = 9
+        const val RENDERER_VERSION = 14
+        private const val JPEG_QUALITY = 0.95f
 
         /** Stable id per source path — same derivation the companion API has always used. */
         fun idFor(absolutePath: String): String = absolutePath.hashCode().toUInt().toString(HEX_RADIX)
@@ -269,16 +272,29 @@ class SlideDiskCache(
             return slideFile
         }
 
-        /** Writes slide [index] as a JPEG; an [IOException] names the file and why it failed. */
+        /** Writes slide [index] as a high-quality JPEG; an [IOException] names the file and why it failed. */
         private fun writeJpeg(index: Int, image: BufferedImage, slideFile: File) {
-            val written = try {
-                ImageIO.write(DeckRasterizer.flattenToRgb(image), "jpg", slideFile)
+            val rgb = DeckRasterizer.flattenToRgb(image)
+            val writers = ImageIO.getImageWritersByFormatName("jpg")
+            if (!writers.hasNext()) throw IOException("No JPEG writer accepted slide $index for $slideFile")
+            val writer = writers.next()
+            try {
+                val stream = ImageIO.createImageOutputStream(slideFile)
+                    ?: throw IOException("Can't create an ImageOutputStream!")
+                stream.use { out ->
+                    writer.output = out
+                    val param = writer.defaultWriteParam
+                    if (param.canWriteCompressed()) {
+                        param.compressionMode = ImageWriteParam.MODE_EXPLICIT
+                        param.compressionQuality = JPEG_QUALITY
+                    }
+                    writer.write(null, IIOImage(rgb, null, null), param)
+                }
             } catch (e: IOException) {
-                // The bare ImageIO message ("Can't create an ImageOutputStream!") names neither the
-                // file nor why it could not be opened; say both.
                 throw IOException("Failed to write slide $index to $slideFile (${diagnose(dir)})", e)
+            } finally {
+                writer.dispose()
             }
-            if (!written) throw IOException("No JPEG writer accepted slide $index for $slideFile")
         }
 
         fun commit() {

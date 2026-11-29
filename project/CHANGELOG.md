@@ -5,8 +5,29 @@
 ### 2026-11-29
 
 - Windows、Mac Intel 和 Mac M-Silicon 统一通过 `cxze299/ChurchsProjection` 的 GitHub Releases 检查更新。新安装默认启动时检查，旧版尚未检查过的关闭状态自动迁移。
+- 深度修复二进制 `.pps`/`.ppt` 快速展示诗歌文稿（`会务投影图片版2.0/05 选本新版712首` 全部 714 份 `.pps`）及 `.pptx` 的逐字间距、悬挂标点与折行排版问题：
+  - 新增 `HslfMetroTextLayout` 解析二进制 PowerPoint 形状内嵌的 `[MS-ODRAWXML]` `groupshape.metroBlob`（`0x03A9` / `drs/shapexml.xml`），恢复传统 `StyleTextPropAtom` 无法保存的逐字字符间距（`<a:rPr spc="..."/>`）、`wrap="none"` 不折行属性、`normAutofit` 缩放、制表位及 `hangingPunct` 悬挂标点设置，使歌词逐字精确对齐简谱音符并彻底消除超宽折行撞入乐谱行的问题。
+  - 修复 `KernedParagraph` 保留 HSLF 段落末尾 `\r` 导致的 8pt 伪宽度与 `metroBlob` 偏移错位问题，同时保持空段落原有运行字号；补齐 `.pptx` 从 `pPr`、`lstStyle`、`txStyles`、`defaultTextStyle` 继承的悬挂标点（`hangingPunct="1"`）支持，修复《永远不渴》等满行中文诗歌在行尾标点处错误折行的问题。
+  - 幻灯片缓存渲染版本号升级至 `14`，旧缓存将自动重新生成。
+  - 验证范围：新增 `metroBlob` 逐字间距与 `lstStyle` 悬挂标点回归测试，通过 `PowerPointScoreAndDualTrackTest`（12 项）、`org.churchpresenter.presentationengine.pptx.*` 及 `:composeApp:compileKotlinJvm`；全量扫描 `05 选本新版712首` 714 份 `.pps`（2,666 页、10,320 个歌词段落）并目视核对多首 `.pps`/`.pptx`，通过 `Build-Mac.sh 1.0.16` 完成 Apple Silicon 本机 App 与 DMG 构建校验。
 
 ### 2026-11-28
+
+- macOS 放映 PowerPoint 文稿时优先使用内置渲染，避免外部转换进程阻塞首屏。静态页内置渲染失败时可回退到外部 PDF 导出。原幻灯片缓存将重新生成。已通过 PowerPoint 双轨渲染、文稿格式及磁盘缓存测试。
+
+- 优化 macOS 文稿/PDF 渲染清晰度与左右翻页快捷键体验：
+  - 将演示文稿磁盘缓存 JPEG 压缩质量提升至 `0.95`，`SlideLoader` 渲染宽度保底不低于 `1920px`，PDF 渲染按 `cropBox` 计算比例，消除高密图文与简谱的模糊压缩伪影。
+  - 优化文稿页左右方向键翻页：非搜索输入状态下由文稿页预览按键通道直接响应 `←`/`→`/`↑`/`↓`/`PageUp`/`PageDown` 翻页，并在快捷搜索选中或上屏后自动归还焦点，避免搜索框或子控件吞掉左右翻页快捷键。
+  - 验证范围：通过 `PptxLineBreakingTest`、`PowerPointScoreAndDualTrackTest`、`SlideDiskCacheTest`、`:composeApp:compileKotlinJvm` 编译与 `PresentationTab` 英文环境 140 项交互测试，并运行 `Build-Mac.sh 1.0.14` 完成 Apple Silicon 本机 App/DMG 构建与校验。
+- 全面修复 `会务投影图片版2.0` 全部 19 个目录（7,858 份 `.ppt`、`.pps`、`.pptx` 文稿）的字体与排版显示问题：
+  - `PowerPointDeckSupport` 修复二进制 `.ppt`/`.pps` 中 16 字节 `OfficeArtClientAnchor`（`RectStruct`）被 Apache POI 误判为 Excel 单元格锚点的问题，恢复《选本附录二〇九首》整页曲谱图片、《选本新版七八〇首》作者栏及《圣徒诗歌歌词全集》标题与正文框的真实坐标与宽高。
+  - `KernedParagraph` 修复段落内连续软换行（`<a:br/><a:br/>` 与 `\u000B\u000B`）被吞并的问题，支持 `wrap="none"` 不自动折行文本框，补齐母版页码 `SlideNumberMCAtom`（`0x0FD8`）替换，并将《圣徒诗歌》旧版造字编码 `U+E001` 自动映射为 `祢`（消除 `□` 缺字框）。
+  - `SlideDrawFactory` 修复 `JianPu` 等超高下伸量乐谱字体将首行基线向上拉出文本框、撞入上一行歌词的问题。
+  - `SlideFontRegistry` 自动发现并注册文稿库目录及父级 `Fonts/`、`使用说明/` 下的随附字体（含 `jianpu2.5.1.ttf`、`文鼎CS中黑`、`杨任东竹石体` 全字重、`MiSans` 等），补齐 `华文中宋`、`华文仿宋`、`华文新魏`、`方正黑体简体`、`FZDaHei-B02`、`FZZJ-HTZKJF` 及 OOXML 主题字体（`+mn-ea`/`+mj-ea`）回退；缓存渲染版本号升至 `12`。
+  - 新增 16 字节大锚点、随库字体自动发现、连续软换行及 `wrap="none"` 回归测试，跨全部 19 个子目录抽样扫描与目视核对通过。
+- 新增 `Build-Mac.sh` 本机构建入口。Apple Silicon 上使用当前源码构建 1.0.13 App 与 DMG，校验安装包并用包内引擎核对《至大医生》PPSX 的简谱渲染。
+- 修复 macOS 的 PPT、PPS、PPSX 简谱投影。内置渲染直接使用文稿内嵌或本机已安装的简谱字体字形，避免 SimpMusic 音符被替换成希腊字母。PowerPoint 投影取消 Keynote 自动导出，静态文稿仍可使用 LibreOffice 无界面导出，已有 Mac PDF 和投影画面缓存会按新版本重新生成。
+- 在 Apple Silicon Mac 上使用应用自带的 JVM，渲染截图对应的《至大医生》PPS、同曲图片版 PPT 和从同曲 PPTX 制作的 PPSX，各 7 页，并目视核对首页。另运行 53 项演示引擎相关测试，全部通过。
 
 - 双轨修复 Windows 与 macOS 两端 `.ppsx`、`.pps`、`.ppt` 演示文稿中简谱乐谱与歌词渲染问题：
   - 新增 `PowerPointDocumentPdf` 高保真转换缓存管线：静态演示文稿（含 `.pps`、`.ppsx`、`.ppt`）在 Windows 优先调用本机 PowerPoint/WPS COM 或 LibreOffice，在 macOS 优先调用 LibreOffice 或 Keynote 导出缓存 PDF 并通过 `PDFBox` 精确渲染，页数不匹配或无外部套件时自动无感回退至内置引擎。
