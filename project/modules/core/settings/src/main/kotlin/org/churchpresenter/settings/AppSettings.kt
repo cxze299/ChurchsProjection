@@ -159,7 +159,7 @@ data class AppSettings(
     val setupWizardShown: Boolean = false,
     val analyticsReportingEnabled: Boolean = true,
     val participateInPrereleases: Boolean = false,
-    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.NEVER,
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.EVERY_LAUNCH,
     val lastUpdateCheckTimestamp: Long = 0L,
     /** The version the operator chose to skip; the launch check stops offering it, a manual check does not. */
     val skippedUpdateVersion: String = "",
@@ -204,6 +204,6 @@ data class AppSettings(
          * Purely *additive* fields need no bump: `ignoreUnknownKeys` plus a default already handles
          * those in both directions.
          */
-        const val CURRENT_SETTINGS_VERSION = 27
+        const val CURRENT_SETTINGS_VERSION = 28
     }
 }
