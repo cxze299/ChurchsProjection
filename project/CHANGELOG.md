@@ -2,6 +2,10 @@
 
 ## 未发布
 
+### 2026-11-29
+
+- Windows、Mac Intel 和 Mac M-Silicon 统一通过 `cxze299/ChurchsProjection` 的 GitHub Releases 检查更新。新安装默认启动时检查，旧版尚未检查过的关闭状态自动迁移。
+
 ### 2026-11-28
 
 - 双轨修复 Windows 与 macOS 两端 `.ppsx`、`.pps`、`.ppt` 演示文稿中简谱乐谱与歌词渲染问题：

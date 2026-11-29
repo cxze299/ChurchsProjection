@@ -130,7 +130,7 @@ mtfy 5 12 5 qsl 6 7 8
 - macOS 菜单与撤销、重做默认使用 `Command`。更新器按 `M-Silicon` 与 `Intel` 安装包文件名选择对应的 DMG。
 - macOS 应用声明读取外置磁盘、网络卷、常用用户目录及使用麦克风的用途。Finder 启动时也会查找用户应用目录中的 VLC，以及 Homebrew 的 LibreOffice 启动器。DeckLink 原生构建脚本生成并检查 ARM64 和 Intel 通用库。
 - “选中经文或演示文稿资源时直接上屏”由设置控制，默认关闭。
-- 软件更新指向当前定制仓库，自动检查默认关闭；保持本项目源码与发布版本的独立维护。
+- Windows、Mac Intel 与 Mac M-Silicon 的 OTA 来源统一为 `cxze299/ChurchsProjection` 的 GitHub Releases。新安装默认启动时检查，下载与安装由用户确认。
 
 ### 3.8 主窗口和边栏默认状态
 

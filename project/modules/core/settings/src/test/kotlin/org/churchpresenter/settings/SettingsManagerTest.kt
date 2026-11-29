@@ -57,11 +57,29 @@ class SettingsManagerTest {
     // ── Fresh install ───────────────────────────────────────────────────────────
 
     @Test
-    fun `existing update preferences migrate away from automatic original releases`() {
+    fun `legacy installs can check the project release feed immediately`() {
         writeSettings("""{"settingsVersion":26,"updateCheckInterval":"EVERY_LAUNCH"}""")
         val settings = SettingsManager().loadSettings()
-        assertEquals(org.churchpresenter.settings.utils.UpdateCheckInterval.NEVER, settings.updateCheckInterval)
+        assertEquals(org.churchpresenter.settings.utils.UpdateCheckInterval.EVERY_LAUNCH, settings.updateCheckInterval)
         assertEquals(false, settings.selectionGoesLive)
+    }
+
+    @Test
+    fun `the previous unchecked OTA default is migrated to checks on launch`() {
+        writeSettings("""{"settingsVersion":27,"updateCheckInterval":"NEVER","lastUpdateCheckTimestamp":0}""")
+        assertEquals(
+            org.churchpresenter.settings.utils.UpdateCheckInterval.EVERY_LAUNCH,
+            SettingsManager().loadSettings().updateCheckInterval,
+        )
+    }
+
+    @Test
+    fun `an OTA preference saved after a check is retained`() {
+        writeSettings("""{"settingsVersion":27,"updateCheckInterval":"NEVER","lastUpdateCheckTimestamp":1000}""")
+        assertEquals(
+            org.churchpresenter.settings.utils.UpdateCheckInterval.NEVER,
+            SettingsManager().loadSettings().updateCheckInterval,
+        )
     }
 
     @Test

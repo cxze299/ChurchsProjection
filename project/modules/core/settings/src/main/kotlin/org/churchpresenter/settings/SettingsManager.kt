@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.serialization.decodeFromString
 import org.churchpresenter.settings.AppSettings.Companion.CURRENT_SETTINGS_VERSION
+import org.churchpresenter.settings.utils.UpdateCheckInterval
 import org.churchpresenter.settings.utils.AppDataDir
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +26,7 @@ private const val VERSION_PREVIEW_LAYOUTS = 20
 private const val VERSION_SIGNAGE_TAB = 25
 private const val VERSION_OUTPUTS_START_HIDDEN = 26
 private const val VERSION_CUSTOM_UPDATES = 27
+private const val VERSION_CUSTOM_OTA = 28
 
 // Load, migrate, save, import and export, all against one file. The per-version steps it runs are
 // in
@@ -188,8 +190,12 @@ class SettingsManager {
         }
         if (fromVersion < VERSION_PREVIEW_LAYOUTS) settings = migratePreviewGroupsToLayout(settings)
         if (fromVersion < VERSION_CUSTOM_UPDATES) {
-            settings = settings.copy(updateCheckInterval = org.churchpresenter.settings.utils.UpdateCheckInterval.NEVER,
-                skippedUpdateVersion = "", lastUpdateCheckTimestamp = 0L)
+            settings = settings.copy(skippedUpdateVersion = "", lastUpdateCheckTimestamp = 0L)
+        }
+        if (fromVersion < VERSION_CUSTOM_OTA &&
+            settings.updateCheckInterval == UpdateCheckInterval.NEVER && settings.lastUpdateCheckTimestamp == 0L
+        ) {
+            settings = settings.copy(updateCheckInterval = UpdateCheckInterval.EVERY_LAUNCH)
         }
         if (fromVersion < VERSION_OUTPUTS_START_HIDDEN) {
             settings = settings.copy(projectionSettings = settings.projectionSettings.copy(startOutputsHidden = true))
