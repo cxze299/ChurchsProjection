@@ -35,6 +35,7 @@ import org.churchpresenter.web.WebOutput
 class PresenterManager private constructor(
     showPresenterWindowInitially: Boolean,
     private val context: PresenterContext,
+    audioEnabled: Boolean = true,
     internal val locks: OutputLocksState = OutputLocksState(context),
     internal val holds: ScreenHoldsState = ScreenHoldsState(context),
     internal val bible: LiveBibleState = LiveBibleState(context),
@@ -42,7 +43,7 @@ class PresenterManager private constructor(
     internal val pictures: LivePicturesState = LivePicturesState(context),
     internal val drawing: LiveDrawingState = LiveDrawingState(context),
     internal val slides: LiveSlidesState = LiveSlidesState(context),
-    internal val playback: PresentationPlaybackState = PresentationPlaybackState(context),
+    internal val playback: PresentationPlaybackState = PresentationPlaybackState(context, audioEnabled),
     internal val lowerThird: LiveLowerThirdState = LiveLowerThirdState(context),
     internal val announcements: LiveAnnouncementsState = LiveAnnouncementsState(context),
     internal val web: LiveWebState = LiveWebState(context),
@@ -68,6 +69,10 @@ class PresenterManager private constructor(
 
     constructor(showPresenterWindowInitially: Boolean = true) :
         this(showPresenterWindowInitially, PresenterContext())
+
+    /** A silent manager (such as the Preview bus) whose embedded slide videos never output audio. */
+    internal constructor(showPresenterWindowInitially: Boolean, audioEnabled: Boolean) :
+        this(showPresenterWindowInitially, PresenterContext(), audioEnabled = audioEnabled)
 
     /** A manager whose web page is [web], made over [context]: how a test opens an off-screen page. */
     internal constructor(context: PresenterContext, web: LiveWebState) : this(true, context, web = web)

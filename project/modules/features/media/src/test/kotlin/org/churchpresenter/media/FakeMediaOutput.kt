@@ -7,6 +7,7 @@ class FakeMediaOutput : MediaOutput {
     val onAir = mutableStateOf(Presenting.NONE)
 
     override fun isLive(mode: Presenting): Boolean = mode != Presenting.NONE && onAir.value == mode
+    override val anythingLive: Boolean get() = onAir.value != Presenting.NONE
     override val showPresenterWindow = mutableStateOf(false)
     val clearDisplayRequested = mutableStateOf(false)
     var currentMedia: Pair<String, String>? = null

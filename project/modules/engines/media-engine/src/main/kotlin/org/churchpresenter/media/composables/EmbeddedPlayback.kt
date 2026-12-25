@@ -19,6 +19,7 @@ internal fun embeddedPlayerEvents(
     firstFrameCaptured: MutableState<Boolean>,
     gate: PlayerReleaseGate,
     pauseTimer: MutableState<javax.swing.Timer?>,
+    audioEnabled: Boolean = true,
 ) = object : MediaPlayerEventAdapter() {
     override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) {
         if (newLength > 0) viewModel.position.setDuration(newLength)
@@ -32,7 +33,18 @@ internal fun embeddedPlayerEvents(
     override fun elementaryStreamAdded(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
         if (type == TrackType.TEXT) viewModel.subtitles.setSubtitleTracks(mediaPlayer.subtitleTracks())
     }
+    override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
+        if (type != TrackType.AUDIO) return
+        if (!audioEnabled || !viewModel.isPlaying) {
+            mediaPlayer.audio().setMute(true)
+        } else {
+            mediaPlayer.applyVolume(viewModel.effectiveVolume)
+            mediaPlayer.audio().setMute(false)
+        }
+    }
+
     override fun playing(mediaPlayer: MediaPlayer) {
+        if (!audioEnabled || !viewModel.isPlaying) mediaPlayer.audio().setMute(true)
         if (!viewModel.isPlaying) {
             if (!firstFrameCaptured.value) {
                 // Delay pause by 200 ms so VLC can decode and render the first frame
@@ -124,7 +136,9 @@ internal fun EmbeddedPlayback(
     val pauseTimer = remember { mutableStateOf<javax.swing.Timer?>(null) }
 
     DisposableEffect(Unit) {
-        mp.events().addMediaPlayerEventListener(embeddedPlayerEvents(viewModel, firstFrameCaptured, gate, pauseTimer))
+        mp.events().addMediaPlayerEventListener(
+            embeddedPlayerEvents(viewModel, firstFrameCaptured, gate, pauseTimer, audioEnabled)
+        )
         onDispose { stopAndRelease(gate, pauseTimer, mp, release) }
     }
 

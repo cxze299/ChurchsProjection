@@ -4,8 +4,10 @@ import androidx.compose.ui.graphics.toAwtImage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import uk.co.caprica.vlcj.media.TrackType
 import uk.co.caprica.vlcj.player.base.AudioApi
 import uk.co.caprica.vlcj.player.base.ControlsApi
+import uk.co.caprica.vlcj.player.base.MediaApi
 import uk.co.caprica.vlcj.player.embedded.EmbeddedMediaPlayer
 import java.awt.Color
 import java.awt.Rectangle
@@ -34,7 +36,8 @@ class EmbeddedVideoDecoderTest {
     private fun decoder(
         poster: BufferedImage = solidImage(10, 10, 0xFF0000),
         contentRect: Rectangle = Rectangle(2, 3, 4, 4),
-    ) = EmbeddedVideoDecoder(File("does-not-need-to-exist.mp4"), poster, contentRect)
+        audioEnabled: Boolean = true,
+    ) = EmbeddedVideoDecoder(File("does-not-need-to-exist.mp4"), poster, contentRect, audioEnabled)
 
     @Test
     fun `composite blits the decoded frame into the poster at the content rect`() {
@@ -203,6 +206,48 @@ class EmbeddedVideoDecoderTest {
         target.close()
 
         verify(exactly = 1) { controls.stop() }
+    }
+
+    @Test
+    fun `silent decoder drops audio track and never unmutes on resume`() {
+        val mp = mockk<EmbeddedMediaPlayer>(relaxed = true)
+        val controls = mockk<ControlsApi>(relaxed = true)
+        val audio = mockk<AudioApi>(relaxed = true)
+        val media = mockk<MediaApi>(relaxed = true)
+        every { mp.controls() } returns controls
+        every { mp.audio() } returns audio
+        every { mp.media() } returns media
+        val target = decoder(audioEnabled = false)
+        target.mp = mp
+
+        target.begin(mp)
+        verify {
+            media.play(
+                any<String>(), ":codec=avcodec", ":avcodec-fast", ":clock-jitter=0", ":no-audio",
+            )
+        }
+        target.resume()
+        verify(exactly = 0) { audio.setVolume(100) }
+        verify(exactly = 0) { audio.setMute(false) }
+        target.events.elementaryStreamSelected(mp, TrackType.VIDEO, 0)
+        target.events.elementaryStreamSelected(mp, TrackType.AUDIO, 1)
+        target.events.playing(mp)
+        verify { audio.setMute(true) }
+        target.close()
+
+        val liveAudio = mockk<AudioApi>(relaxed = true)
+        val liveMp = mockk<EmbeddedMediaPlayer>(relaxed = true)
+        every { liveMp.audio() } returns liveAudio
+        val audible = decoder(audioEnabled = true)
+        audible.mp = liveMp
+        audible.events.elementaryStreamSelected(liveMp, TrackType.AUDIO, 1)
+        audible.events.playing(liveMp)
+        verify { liveAudio.setMute(true) }
+        audible.resume()
+        audible.events.elementaryStreamSelected(liveMp, TrackType.AUDIO, 1)
+        verify { liveAudio.setVolume(100) }
+        verify { liveAudio.setMute(false) }
+        audible.close()
     }
 
     @Test

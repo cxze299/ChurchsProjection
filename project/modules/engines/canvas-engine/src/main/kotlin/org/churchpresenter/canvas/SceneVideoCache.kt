@@ -15,12 +15,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.churchpresenter.diagnostics.CrashReporter
-import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.media.TrackType
-import uk.co.caprica.vlcj.player.embedded.EmbeddedMediaPlayer
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormat
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormatCallback
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.RenderCallback
@@ -34,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import org.churchpresenter.media.composables.isVlcAvailable
+import org.churchpresenter.media.composables.openSoftwareVlc
 
 /** How often the shared conversion loop looks for a new decoded frame — about 60fps. */
 private const val VIDEO_POLL_MS = 16L
@@ -48,6 +46,7 @@ private const val BYTES_PER_PIXEL = 4
 // vararg, so a spread copies the array on every call.
 private const val VLC_OPT_TIGHT_CLOCK = ":clock-jitter=0"
 private const val VLC_OPT_LOOP = ":input-repeat=65535"
+private const val VLC_OPT_NO_AUDIO = ":no-audio"
 
 // Software decoding, as VideoPlayer forces it and for the same reason: on macOS libvlc's hardware
 // path hands the callback surface CVPX buffers it cannot read, and the layer stays grey while the
@@ -62,7 +61,7 @@ private const val VLC_OPT_FAST_DECODE = ":avcodec-fast"
  * one decode — the picture is identical and only the audio differs — and keying on it would both
  * decode the file twice and restart playback on every drag of a volume slider.
  */
-data class SceneVideoSpec(val filePath: String, val loop: Boolean)
+data class SceneVideoSpec(val filePath: String, val loop: Boolean, val silent: Boolean = false)
 
 /**
  * One decoded video, however many layers are drawing it.
@@ -207,42 +206,18 @@ open class SceneVideoCache internal constructor(
 }
 
 /**
- * A factory and a player from it, or null when either could not be built.
- *
- * Its own function so [openVlcSceneVideo] has one failure path rather than three: a factory that
- * cannot be created is reported, and a player that cannot be created releases the factory it came
- * from rather than leaking it.
- */
-@Suppress("TooGenericExceptionCaught")
-private fun newVlcPlayer(): Pair<MediaPlayerFactory, EmbeddedMediaPlayer>? {
-    val factory = try {
-        MediaPlayerFactory("--no-video-title-show")
-    } catch (t: Throwable) {
-        CrashReporter.reportException(t, "SceneVideoCache: VLC MediaPlayerFactory init failed")
-        null
-    } ?: return null
-
-    val player = try {
-        factory.mediaPlayers().newEmbeddedMediaPlayer()
-    } catch (_: Throwable) {
-        try { factory.release() } catch (_: Throwable) { }
-        null
-    } ?: return null
-
-    return factory to player
-}
-
-/**
  * A libvlc player behind [SceneVideoHandle], or null when one could not be built.
  *
- * The render callback writes straight into the `BufferedImage`'s own int array and bumps the
- * version — no allocation, no conversion, nothing that can block the decoder.
+ * Uses [openSoftwareVlc] (CallbackMediaPlayerComponent on macOS, SharedVlcFactory everywhere) so
+ * decoded frames actually reach the callback surface on macOS as well as Windows/Linux without
+ * creating an extra libVLC factory per video.
  */
 @Suppress("TooGenericExceptionCaught")
 internal fun openVlcSceneVideo(spec: SceneVideoSpec): SceneVideoHandle? {
     val file = File(spec.filePath)
     if (!file.exists() || !isVlcAvailable) return null
-    val (factory, player) = newVlcPlayer() ?: return null
+    val vlc = openSoftwareVlc() ?: return null
+    val player = vlc.mp
 
     val sink = VlcFrameSink()
     val bufferFormatCallback = object : BufferFormatCallback {
@@ -251,7 +226,7 @@ internal fun openVlcSceneVideo(spec: SceneVideoSpec): SceneVideoHandle? {
         override fun allocatedBuffers(buffers: Array<out ByteBuffer>) = Unit
     }
     val renderCallback = RenderCallback { _, nativeBuffers, _ -> sink.render(nativeBuffers) }
-    player.videoSurface().set(factory.videoSurfaces().newVideoSurface(bufferFormatCallback, renderCallback, true))
+    vlc.attachSurface(bufferFormatCallback, renderCallback)
 
     // The volume the layers last asked for. A volume set before libvlc has built its audio output
     // is dropped on the floor -- which is how a "silent" background was heard -- so it is applied
@@ -260,8 +235,9 @@ internal fun openVlcSceneVideo(spec: SceneVideoSpec): SceneVideoHandle? {
     // which can be after that event, so it is applied again then and on the first clock tick.
     val volume = VlcVolume { percent ->
         try {
-            player.audio().isMute = percent == 0
-            player.audio().setVolume(percent)
+            val muted = spec.silent || percent == 0
+            player.audio().isMute = muted
+            player.audio().setVolume(if (muted) 0 else percent)
         } catch (_: Throwable) { }
     }
     player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
@@ -273,24 +249,34 @@ internal fun openVlcSceneVideo(spec: SceneVideoSpec): SceneVideoHandle? {
 
     Thread.sleep(PLAYER_SETTLE_MS)
     try {
-        if (spec.loop) {
-            player.media().play(
-                file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE, VLC_OPT_TIGHT_CLOCK, VLC_OPT_LOOP,
+        when {
+            spec.loop && spec.silent -> player.media().play(
+                file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE,
+                VLC_OPT_TIGHT_CLOCK, VLC_OPT_LOOP, VLC_OPT_NO_AUDIO,
             )
-        } else {
-            player.media().play(file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE, VLC_OPT_TIGHT_CLOCK)
+            spec.loop -> player.media().play(
+                file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE,
+                VLC_OPT_TIGHT_CLOCK, VLC_OPT_LOOP,
+            )
+            spec.silent -> player.media().play(
+                file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE,
+                VLC_OPT_TIGHT_CLOCK, VLC_OPT_NO_AUDIO,
+            )
+            else -> player.media().play(
+                file.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE,
+                VLC_OPT_TIGHT_CLOCK,
+            )
         }
     } catch (_: Throwable) { }
 
     return object : SceneVideoHandle {
         override val frameVersion: Long get() = sink.frameVersion
         override val frame: BufferedImage? get() = sink.frame
-        override fun setVolume(percent: Int) = volume.want(percent)
+        override fun setVolume(percent: Int) = volume.want(if (spec.silent) 0 else percent)
         override fun close() {
             try {
                 player.controls().stop()
-                player.release()
-                factory.release()
+                vlc.release()
             } catch (_: Throwable) { }
         }
     }

@@ -47,6 +47,7 @@ internal class MediaTabScope(
     val isBackground: (file: File, profileId: String?, content: BackgroundContent) -> Boolean = { _, _, _ -> false },
     val presenterManager: MediaOutput?,
     val onInstanceLinkSendProject: ((ScheduleItem) -> Unit)?,
+    val onEnsureOutputTarget: () -> Unit = {},
     val state: MediaTabState,
     val scope: CoroutineScope,
     val sourceTypeItems: List<SegmentedButtonItem<String>>,
@@ -59,6 +60,24 @@ internal class MediaTabScope(
     var selectedSourceType by state::selectedSourceType
     var urlInput by state::urlInput
 
+    /**
+     * Toggles play/pause. When an output window is already open and idle (showing nothing),
+     * starting playback also puts the clip live so the standalone window shows the video.
+     */
+    fun togglePlayback(viewModel: MediaViewModel) {
+        val output = presenterManager
+        if (!viewModel.isPlaying && output != null && output.showPresenterWindow.value) {
+            if (!output.anythingLive) {
+                goLive(viewModel, output)
+                return
+            }
+            if (output.isLive(Presenting.MEDIA) && output.mediaOnAir != viewModel.mediaUrl) {
+                output.setCurrentMedia(viewModel.mediaUrl, viewModel.mediaType)
+            }
+        }
+        viewModel.togglePlayPause()
+    }
+
     /** Clear Output, play/pause and mute. */
     fun handleKey(viewModel: MediaViewModel, keyEvent: KeyEvent): Boolean {
         return if (keyEvent.type == KeyEventType.KeyDown) {
@@ -70,7 +89,7 @@ internal class MediaTabScope(
                     viewModel.pause(); presenterManager.requestClearDisplay(); true
                 }
                 viewModel.isLoaded && shortcuts.matches(ShortcutAction.MEDIA_PLAY_PAUSE, keyEvent) -> {
-                    viewModel.togglePlayPause()
+                    togglePlayback(viewModel)
                     true
                 }
                 viewModel.isLoaded && shortcuts.matches(ShortcutAction.MEDIA_MUTE, keyEvent) -> {

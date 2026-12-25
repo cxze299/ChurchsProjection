@@ -58,7 +58,6 @@ class MediaTabRecomposeTest {
             MaterialTheme {
                 CompositionLocalProvider(
                     LocalMediaViewModel provides MediaViewModel(),
-                    LocalMediaVlcPlayers provides false,
                 ) { MediaTab() }
             }
         }
@@ -83,7 +82,7 @@ class MediaTabRecomposeTest {
         var onSettings by mutableStateOf<((AppSettings) -> AppSettings) -> Unit>({})
         setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalMediaViewModel provides vm, LocalMediaVlcPlayers provides false) {
+                CompositionLocalProvider(LocalMediaViewModel provides vm) {
                     MediaTab(
                         appSettings = settings,
                         onSettingsChange = onSettings,
@@ -160,7 +159,6 @@ class MediaTabRecomposeTest {
             MaterialTheme {
                 CompositionLocalProvider(
                     LocalMediaViewModel provides MediaViewModel().apply { loadMedia("https://e.org/a.mp4", "url") },
-                    LocalMediaVlcPlayers provides false,
                 ) { MediaTab(vlcAvailable = true, fileChooser = FakeFileChooser(answer = null)) }
             }
         }

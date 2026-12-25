@@ -46,7 +46,8 @@ class EmbeddedPlaybackTest {
         firstFrame: androidx.compose.runtime.MutableState<Boolean> = mutableStateOf(false),
         timer: androidx.compose.runtime.MutableState<javax.swing.Timer?> = mutableStateOf(null),
         gate: PlayerReleaseGate = PlayerReleaseGate(),
-    ) = embeddedPlayerEvents(vm, firstFrame, gate, timer)
+        audioEnabled: Boolean = true,
+    ) = embeddedPlayerEvents(vm, firstFrame, gate, timer, audioEnabled)
 
     private fun javax.swing.Timer.fireNow() = actionListeners.forEach { it.actionPerformed(null) }
 
@@ -122,6 +123,33 @@ class EmbeddedPlaybackTest {
         SwingUtilities.invokeAndWait { }
         assertEquals(null, timer.value)
         verify { mp.controls().pause() }
+    }
+
+    @Test
+    fun `audio stream selection keeps a paused load muted and restores sound once playing`() {
+        val vm = MediaViewModel().apply { loadMedia(url, "url"); audio.setVolume(0.6f) }
+        val (mp, _) = player()
+        val target = events(vm)
+
+        target.elementaryStreamSelected(mp, TrackType.VIDEO, 0)
+        verify(exactly = 0) { mp.audio().setMute(any()) }
+
+        target.elementaryStreamSelected(mp, TrackType.AUDIO, 1)
+        verify { mp.audio().setMute(true) }
+
+        vm.play()
+        target.elementaryStreamSelected(mp, TrackType.AUDIO, 1)
+        verify { mp.audio().setVolume(60) }
+        verify { mp.audio().setMute(false) }
+
+        val (mutedMp, _) = player()
+        val mutedAudio = mockk<AudioApi>(relaxed = true)
+        every { mutedMp.audio() } returns mutedAudio
+        val silent = events(vm, audioEnabled = false)
+        silent.elementaryStreamSelected(mutedMp, TrackType.AUDIO, 1)
+        silent.playing(mutedMp)
+        verify { mutedAudio.setMute(true) }
+        verify(exactly = 0) { mutedAudio.setMute(false) }
     }
 
     @Test

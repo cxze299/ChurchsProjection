@@ -449,6 +449,7 @@ private fun MediaTabScope.MediaRecentBar(viewModel: MediaViewModel) {
 
 /** Puts the loaded media on screen and starts it. */
 internal fun MediaTabScope.goLive(viewModel: MediaViewModel, output: MediaOutput) {
+    onEnsureOutputTarget()
     output.setPresentingMode(Presenting.MEDIA)
     output.setShowPresenterWindow(true)
     output.setCurrentMedia(viewModel.mediaUrl, viewModel.mediaType)

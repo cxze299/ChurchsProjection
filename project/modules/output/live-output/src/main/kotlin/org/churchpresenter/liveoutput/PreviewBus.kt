@@ -34,8 +34,10 @@ internal val CUEABLE_MODES =
  */
 class PreviewBus internal constructor(internal val program: PresenterManager) {
 
-    /** What Preview shows. Nothing on air reads it. */
-    val manager: PresenterManager by lazy { PresenterManager(showPresenterWindowInitially = false) }
+    /** What Preview shows. Nothing on air reads it, and embedded slide videos stay silent here. */
+    val manager: PresenterManager by lazy {
+        PresenterManager(showPresenterWindowInitially = false, audioEnabled = false)
+    }
 
     private val _enabled = mutableStateOf(false)
 

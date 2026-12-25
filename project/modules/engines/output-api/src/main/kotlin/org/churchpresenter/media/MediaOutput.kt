@@ -6,6 +6,9 @@ import org.churchpresenter.sharedui.models.Presenting
 interface MediaOutput {
     /** Whether [mode] is on air, on the slide layers or as an overlay. */
     fun isLive(mode: Presenting): Boolean
+
+    /** Whether any content at all is currently on air. */
+    val anythingLive: Boolean get() = false
     val showPresenterWindow: State<Boolean>
     fun setPresentingMode(mode: Presenting)
     fun setShowPresenterWindow(show: Boolean)
