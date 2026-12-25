@@ -76,6 +76,7 @@ internal fun mediaTab(
     themeMode: ThemeMode? = null,
     instanceLinkMediaStreamUrl: ((itemId: String) -> String)? = null,
     onInstanceLinkSendProject: ((ScheduleItem) -> Unit)? = null,
+    onEnsureOutputTarget: () -> Unit = {},
     fileChooser: FileChooser = FakeFileChooser(answer = null),
     onSavePreset: ((mediaUrl: String, mediaTitle: String, mediaType: String) -> Unit)? = null,
     /** Where Set as Background can put a clip; the button is left off unless a test gives some. */
@@ -92,9 +93,7 @@ internal fun mediaTab(
         setContent {
             PinnedFonts {
                 ThemedForTest(themeMode) {
-                    // No real VLC behind the preview: where it is installed, its error for the made-up
-                    // URLs these tests load would pause the view model mid-test (see LocalMediaVlcPlayers).
-                    CompositionLocalProvider(LocalMediaViewModel provides vm, LocalMediaVlcPlayers provides false) {
+                    CompositionLocalProvider(LocalMediaViewModel provides vm) {
                     Box(modifier = width?.let { Modifier.width(it) } ?: Modifier) {
                     MediaTab(
                         appSettings = appSettings,
@@ -109,6 +108,7 @@ internal fun mediaTab(
                         vlcLoadFailed = vlcLoadFailed,
                         instanceLinkMediaStreamUrl = instanceLinkMediaStreamUrl,
                         onInstanceLinkSendProject = onInstanceLinkSendProject,
+                        onEnsureOutputTarget = onEnsureOutputTarget,
                         onSettingsChange = { transform -> reports.settingsAfterChange = transform(appSettings) },
                         fileChooser = fileChooser,
                         onSavePreset = onSavePreset,

@@ -115,7 +115,7 @@ class EmbeddedVideoDecoderFramesTest {
 
     @Test
     fun `starting with no VLC to open leaves the poster alone`() {
-        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4)) { null }
+        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4), openVlc = { null })
         target.start()
         target.resume()
         assertNull(target.latestFrame)
@@ -132,7 +132,7 @@ class EmbeddedVideoDecoderFramesTest {
             format.getBufferFormat(2, 2)
             render.display(mp, arrayOf(pixels(1, 2, 3, 4)), mockk(relaxed = true))
         }, { released++ })
-        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4)) { vlc }
+        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4), openVlc = { vlc })
         target.start()
         assertTrue(attached)
         assertEquals(1L, target.frames.version)
@@ -145,10 +145,10 @@ class EmbeddedVideoDecoderFramesTest {
     @Test
     fun `a closed decoder does not open VLC again`() {
         var opened = 0
-        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4)) {
+        val target = EmbeddedVideoDecoder(File("clip.mp4"), poster(), Rectangle(0, 0, 4, 4), openVlc = {
             opened++
             null
-        }
+        })
         target.close()
         target.start()
         assertEquals(0, opened)

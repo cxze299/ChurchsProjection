@@ -32,6 +32,7 @@ internal fun softwarePlayerEvents(
     gate: PlayerReleaseGate,
     pauseTimer: MutableState<javax.swing.Timer?>,
     reportsPlaybackEnd: Boolean,
+    audioEnabled: Boolean = true,
 ) = object : MediaPlayerEventAdapter() {
     override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) {
         if (newLength > 0) viewModel.position.setDuration(newLength)
@@ -50,7 +51,20 @@ internal fun softwarePlayerEvents(
         }
     }
 
+    // libVLC creates its audio output asynchronously after play() starts and can drop an earlier
+    // setMute(true) call; re-applying here keeps the load-grace decode silent.
+    override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
+        if (type != TrackType.AUDIO) return
+        if (!audioEnabled || !viewModel.isPlaying) {
+            mediaPlayer.audio().setMute(true)
+        } else {
+            mediaPlayer.applyVolume(viewModel.effectiveVolume)
+            mediaPlayer.audio().setMute(false)
+        }
+    }
+
     override fun playing(mediaPlayer: MediaPlayer) {
+        if (!audioEnabled || !viewModel.isPlaying) mediaPlayer.audio().setMute(true)
         if (viewModel.isPlaying) return
         if (!firstFrameCaptured.value) {
             // Give VLC up to 200 ms to decode and deliver the first frame to the render callback
@@ -253,9 +267,12 @@ internal fun SoftwarePlayback(
 
     DisposableEffect(Unit) {
         mp.events().addMediaPlayerEventListener(
-            softwarePlayerEvents(viewModel, firstFrameCaptured, gate, pauseTimer, reportsPlaybackEnd)
+            softwarePlayerEvents(viewModel, firstFrameCaptured, gate, pauseTimer, reportsPlaybackEnd, audioEnabled)
         )
-        onDispose { stopAndRelease(gate, pauseTimer, mp, release, stopOn) }
+        onDispose {
+            if (reportsPlaybackEnd) SharedVideoOutput.frame.value = null
+            stopAndRelease(gate, pauseTimer, mp, release, stopOn)
+        }
     }
 
     AudioOutputDevice(mp, audioDeviceId)

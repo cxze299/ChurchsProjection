@@ -39,30 +39,29 @@ internal fun MainDesktopScope.LeadingEffects() {
         }
     }
 
-    // Hidden VLCJ player for audio: keeps audio playing when user switches away from Media tab.
-    // Only composed when NOT on the Media tab (the tab has its own VideoPlayer).
+    val audioDeviceId = appSettings.projectionSettings.audioOutputDeviceId
+    // Single master VLCJ player for audio: lives at the root regardless of currentTab so switching
+    // tabs never tears down or overlaps two VLC instances.
     if (mediaViewModel != null &&
-        shouldHostBackgroundAudio(mediaViewModel.isAudioFile, mediaViewModel.isPlaying, currentTab)
+        shouldHostBackgroundAudio(mediaViewModel.isAudioFile, mediaViewModel.isLoaded)
     ) {
         VideoPlayer(
             viewModel = mediaViewModel,
-            modifier = Modifier.size(0.dp)
+            modifier = Modifier.size(0.dp),
+            audioDeviceId = audioDeviceId,
         )
     }
-    // Master video decoder for video files when away from Media tab.
-    // When on Media tab, MediaTab hosts its own SoftwareVideoPlayer (the master decoder).
-    // Both are mutually exclusive so only one decoder runs at a time.
+    // Single master video decoder for video files across the whole desktop session.
+    // MediaTab and every output window read decoded frames from SharedVideoOutput without creating
+    // a second decoder, preventing duplicate audio and blanking/restarting on tab switches.
     if (mediaViewModel != null &&
-        shouldHostBackgroundVideo(mediaViewModel.isAudioFile, mediaViewModel.isLoaded, currentTab)
+        shouldHostBackgroundVideo(mediaViewModel.isAudioFile, mediaViewModel.isLoaded)
     ) {
         SoftwareVideoPlayer(
             viewModel = mediaViewModel,
             modifier = Modifier.size(0.dp),
-            // This decoder only exists to keep rendering a frame while off the Media tab.
-            // The only control that can set isPlaying = true lives on the Media tab itself,
-            // so if this mounts paused it stays paused for its whole lifetime here — safe to
-            // disable its audio track outright rather than rely on a volume of 0.
-            audioEnabled = mediaViewModel.isPlaying
+            audioEnabled = true,
+            audioDeviceId = audioDeviceId,
         )
     }
 }
@@ -85,6 +84,23 @@ internal fun MainDesktopScope.TrailingEffects() {
             presenterManager.setCurrentMedia(url, type)
             presenterManager.setPresentingMode(Presenting.MEDIA)
             presenterManager.setShowPresenterWindow(true)
+        }
+    }
+
+    // If a video is already playing when the operator opens the standalone/projection window on an
+    // idle output, immediately show it on screen instead of opening a blank black window.
+    LaunchedEffect(presenterManager.showPresenterWindow.value) {
+        val vm = mediaViewModel ?: return@LaunchedEffect
+        val presentOnOpen = shouldPresentPlayingMediaOnOutputOpen(
+            showPresenterWindow = presenterManager.showPresenterWindow.value,
+            anythingLive = presenterManager.mediaOutput.anythingLive,
+            isLoaded = vm.isLoaded,
+            isAudioFile = vm.isAudioFile,
+            isPlaying = vm.isPlaying,
+        )
+        if (presentOnOpen) {
+            presenterManager.setCurrentMedia(vm.mediaUrl, vm.mediaType)
+            presenterManager.setPresentingMode(Presenting.MEDIA)
         }
     }
 

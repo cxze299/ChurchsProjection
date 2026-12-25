@@ -175,11 +175,25 @@ class SceneVideoCacheTest {
     }
 
     @Test
-    fun `a spec names its file and whether it loops`() {
+    fun `a spec names its file, loop flag and silent audio flag`() {
         val spec = spec(path = "/videos/intro.mp4", loop = false)
 
         assertEquals("/videos/intro.mp4", spec.filePath)
         assertEquals(false, spec.loop)
+        assertEquals(false, spec.silent)
+
+        val silentBg = SceneVideoSpec("/videos/bg.mp4", loop = true, silent = true)
+        assertEquals(true, silentBg.silent)
+    }
+
+    @Test
+    fun `silent background and audible layer of the same file do not share a decode`() {
+        val cache = SceneVideoCache { FakePlayer() }
+
+        cache.acquire(SceneVideoSpec("/videos/shared.mp4", loop = true, silent = true), volume = 0f)
+        cache.acquire(SceneVideoSpec("/videos/shared.mp4", loop = true, silent = false), volume = 1f)
+
+        assertEquals(2, cache.liveDecodeCount, "silent background drops audio track so it stays isolated")
     }
 
     @Test

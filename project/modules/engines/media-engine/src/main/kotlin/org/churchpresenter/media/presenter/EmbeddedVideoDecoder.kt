@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import org.churchpresenter.diagnostics.Log
 import org.churchpresenter.media.composables.SoftwareVlc
 import org.churchpresenter.media.composables.openSoftwareVlc
+import uk.co.caprica.vlcj.media.TrackType
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormat
@@ -33,6 +34,7 @@ private const val FULL_VOLUME = 100
 private const val VLC_OPT_SOFTWARE_CODEC = ":codec=avcodec"
 private const val VLC_OPT_FAST_DECODE = ":avcodec-fast"
 private const val VLC_OPT_TIGHT_CLOCK = ":clock-jitter=0"
+private const val VLC_OPT_NO_AUDIO = ":no-audio"
 
 /**
  * The decoded-frame side of [EmbeddedVideoDecoder]: the buffer VLC renders into, sized when VLC
@@ -99,10 +101,16 @@ class EmbeddedVideoDecoder internal constructor(
     private val contentRectPx: Rectangle,
     /** Opens VLC for callback rendering, or null when it cannot be. */
     private val openVlc: () -> SoftwareVlc?,
+    /** False for non-program mirrors (such as the Preview bus) so audio never doubles. */
+    private val audioEnabled: Boolean = true,
 ) : AutoCloseable {
 
-    constructor(videoFile: File, posterCanvas: BufferedImage, contentRectPx: Rectangle) :
-        this(videoFile, posterCanvas, contentRectPx, ::openSoftwareVlc)
+    constructor(
+        videoFile: File,
+        posterCanvas: BufferedImage,
+        contentRectPx: Rectangle,
+        audioEnabled: Boolean = true,
+    ) : this(videoFile, posterCanvas, contentRectPx, ::openSoftwareVlc, audioEnabled)
 
     @Volatile var latestFrame: ImageBitmap? = null
         private set
@@ -148,7 +156,13 @@ class EmbeddedVideoDecoder internal constructor(
         override fun error(mediaPlayer: MediaPlayer) {
             onErrorEvent()
         }
+        override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
+            if (type == TrackType.AUDIO && (!audioEnabled || !resumed)) {
+                mediaPlayer.audio().setMute(true)
+            }
+        }
         override fun playing(mediaPlayer: MediaPlayer) {
+            if (!audioEnabled || !resumed) mediaPlayer.audio().setMute(true)
             onPlayingConfirmed()
         }
         override fun paused(mediaPlayer: MediaPlayer) {
@@ -159,15 +173,23 @@ class EmbeddedVideoDecoder internal constructor(
     /** Listens to [player], opens the video silently, and composites each new frame as it lands. */
     internal fun begin(player: MediaPlayer) {
         player.events().addMediaPlayerEventListener(events)
+        player.audio().setMute(true)
         player.audio().setVolume(0)
         // media().play() only queues the open/play command — libvlc transitions to actually
         // playing asynchronously, so a pause() issued synchronously right here can (and, observed
         // hands-on, does) race ahead of it and land on a player still "opening," making it a
         // no-op. The real gate is [pause]/[resume], called every frame by PresentationPlayer —
         // no need to duplicate the call here.
-        player.media().play(
-            videoFile.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE, VLC_OPT_TIGHT_CLOCK,
-        )
+        if (audioEnabled) {
+            player.media().play(
+                videoFile.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE, VLC_OPT_TIGHT_CLOCK,
+            )
+        } else {
+            player.media().play(
+                videoFile.absolutePath, VLC_OPT_SOFTWARE_CODEC, VLC_OPT_FAST_DECODE,
+                VLC_OPT_TIGHT_CLOCK, VLC_OPT_NO_AUDIO,
+            )
+        }
 
         pollJob = scope.launch {
             var lastVersion = 0L
@@ -223,7 +245,10 @@ class EmbeddedVideoDecoder internal constructor(
         if (closed) return
         if (!resumed) {
             resumed = true
-            mp?.audio()?.setVolume(FULL_VOLUME)
+            if (audioEnabled) {
+                mp?.audio()?.setMute(false)
+                mp?.audio()?.setVolume(FULL_VOLUME)
+            }
         }
         if (!confirmedPlaying) mp?.controls()?.play()
     }
@@ -231,6 +256,7 @@ class EmbeddedVideoDecoder internal constructor(
     fun pause() {
         if (closed) return
         resumed = false
+        mp?.audio()?.setMute(true)
         if (!confirmedPaused) mp?.controls()?.pause()
     }
 

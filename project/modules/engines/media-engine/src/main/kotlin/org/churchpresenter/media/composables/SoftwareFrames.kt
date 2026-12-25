@@ -22,7 +22,7 @@ import java.nio.ByteBuffer
  * An opened VLC player for [SoftwareVideoPlayer]: the player itself, how to point its decoded
  * frames at a callback surface, and how to let go of everything it holds.
  */
-internal class SoftwareVlc(
+class SoftwareVlc(
     val mp: MediaPlayer,
     val attachSurface: (BufferFormatCallback, RenderCallback) -> Unit,
     val release: () -> Unit,
@@ -38,7 +38,7 @@ internal class SoftwareVlc(
  * deliver video frames to a callback surface — that requires CallbackMediaPlayerComponent, which
  * createMediaPlayerComponent() already picks per platform.
  */
-internal fun openSoftwareVlc(): SoftwareVlc? {
+fun openSoftwareVlc(): SoftwareVlc? {
     if (!isVlcAvailable) return null
     val component = createMediaPlayerComponent() ?: return null
     val factory = SharedVlcFactory.get()

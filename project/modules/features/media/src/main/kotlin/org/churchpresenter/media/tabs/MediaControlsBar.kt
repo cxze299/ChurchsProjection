@@ -214,7 +214,7 @@ private fun MediaTabScope.MediaPlayKey(viewModel: MediaViewModel, litKeyColors: 
         )
     ) {
         RaisedIconButton(
-            onClick = { viewModel.togglePlayPause() },
+            onClick = { togglePlayback(viewModel) },
             enabled = viewModel.isLoaded,
             modifier = Modifier.size(MEDIA_PLAY_KEY_SIZE),
             shape = CircleShape,

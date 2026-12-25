@@ -35,7 +35,8 @@ import org.churchpresenter.media.presenter.EmbeddedVideoDecoder
  */
 class PresentationPlayer(
     val deck: Deck,
-    private val renderWidthPx: Int = DeckRasterizer.DEFAULT_TARGET_WIDTH_PX
+    private val renderWidthPx: Int = DeckRasterizer.DEFAULT_TARGET_WIDTH_PX,
+    private val audioEnabled: Boolean = true,
 ) {
 
     private class SlideLayers(
@@ -262,7 +263,7 @@ class PresentationPlayer(
             (mediaSpec.contentRectPt.w * scalePxPerPt).toInt().coerceAtLeast(1),
             (mediaSpec.contentRectPt.h * scalePxPerPt).toInt().coerceAtLeast(1)
         )
-        movieDecoder = EmbeddedVideoDecoder(videoFile, poster, contentRectPx).also { it.start() }
+        movieDecoder = EmbeddedVideoDecoder(videoFile, poster, contentRectPx, audioEnabled).also { it.start() }
     }
 
     // ── Rasterization ─────────────────────────────────────────────────────────

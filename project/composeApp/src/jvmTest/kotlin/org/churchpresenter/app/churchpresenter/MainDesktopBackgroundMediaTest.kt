@@ -1,7 +1,7 @@
 package org.churchpresenter.app.churchpresenter
 
+import org.churchpresenter.settings.ProjectionSettings
 import org.churchpresenter.sharedui.models.Presenting
-import org.churchpresenter.sharedui.models.Tabs
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -14,67 +14,136 @@ import kotlin.test.assertTrue
  */
 class MainDesktopBackgroundMediaTest {
 
-    // ── Which decoder, if any, the root hosts ───────────────────────────────────
+    // ── Single master decoder at desktop root ───────────────────────────────
 
     @Test
-    fun `audio playing away from the Media tab is hosted here`() {
-        assertTrue(shouldHostBackgroundAudio(isAudioFile = true, isPlaying = true, currentTab = Tabs.SONGS))
+    fun `loaded audio is hosted once at the root`() {
+        assertTrue(shouldHostBackgroundAudio(isAudioFile = true, isLoaded = true))
     }
 
     @Test
-    fun `audio is left to the Media tab while the operator is on it`() {
-        // The tab hosts its own player; two decoders on one file is the thing being avoided.
-        assertFalse(shouldHostBackgroundAudio(isAudioFile = true, isPlaying = true, currentTab = Tabs.MEDIA))
-    }
-
-    @Test
-    fun `paused audio needs nothing kept alive`() {
-        assertFalse(shouldHostBackgroundAudio(isAudioFile = true, isPlaying = false, currentTab = Tabs.SONGS))
+    fun `unloaded audio hosts nothing`() {
+        assertFalse(shouldHostBackgroundAudio(isAudioFile = true, isLoaded = false))
     }
 
     @Test
     fun `a video is not hosted by the audio player`() {
-        assertFalse(shouldHostBackgroundAudio(isAudioFile = false, isPlaying = true, currentTab = Tabs.SONGS))
+        assertFalse(shouldHostBackgroundAudio(isAudioFile = false, isLoaded = true))
     }
 
     @Test
     fun `no media at all hosts nothing`() {
-        assertFalse(shouldHostBackgroundAudio(isAudioFile = null, isPlaying = null, currentTab = Tabs.SONGS))
-        assertFalse(shouldHostBackgroundVideo(isAudioFile = null, isLoaded = null, currentTab = Tabs.SONGS))
+        assertFalse(shouldHostBackgroundAudio(isAudioFile = null, isLoaded = null))
+        assertFalse(shouldHostBackgroundVideo(isAudioFile = null, isLoaded = null))
     }
 
     @Test
-    fun `a loaded video away from the Media tab is hosted here`() {
-        assertTrue(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = true, currentTab = Tabs.BIBLE))
-    }
-
-    @Test
-    fun `a paused video is still hosted, because its frame is still on screen`() {
-        // Loaded, not playing: the decoder exists to keep a frame up, which a paused video needs.
-        assertTrue(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = true, currentTab = Tabs.BIBLE))
-    }
-
-    @Test
-    fun `video is left to the Media tab while the operator is on it`() {
-        assertFalse(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = true, currentTab = Tabs.MEDIA))
+    fun `a loaded video is hosted once at the root regardless of active tab`() {
+        assertTrue(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = true))
     }
 
     @Test
     fun `an unloaded video hosts nothing`() {
-        assertFalse(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = false, currentTab = Tabs.BIBLE))
+        assertFalse(shouldHostBackgroundVideo(isAudioFile = false, isLoaded = false))
     }
 
     @Test
     fun `the two decoders are never both wanted`() {
         // Mutually exclusive by construction — one file cannot be audio and not audio at once.
-        Tabs.entries.forEach { tab ->
-            listOf(true, false).forEach { audio ->
-                assertFalse(
-                    shouldHostBackgroundAudio(audio, true, tab) && shouldHostBackgroundVideo(audio, true, tab),
-                    "both decoders wanted for audio=$audio on $tab",
-                )
-            }
+        listOf(true, false).forEach { audio ->
+            assertFalse(
+                shouldHostBackgroundAudio(audio, isLoaded = true) && shouldHostBackgroundVideo(audio, isLoaded = true),
+                "both decoders wanted for audio=$audio",
+            )
         }
+    }
+
+    @Test
+    fun `single screen go live opens windowed projection when no display target exists`() {
+        assertTrue(
+            shouldAutoOpenWindowedProjection(
+                projection = ProjectionSettings(windowedProjection = false, quickPlayDisplay = null),
+                nonPrimaryScreens = 0,
+                deckLinkDevices = 0,
+            ),
+        )
+        assertFalse(
+            shouldAutoOpenWindowedProjection(
+                projection = ProjectionSettings(windowedProjection = true, quickPlayDisplay = null),
+                nonPrimaryScreens = 0,
+                deckLinkDevices = 0,
+            ),
+        )
+        assertFalse(
+            shouldAutoOpenWindowedProjection(
+                projection = ProjectionSettings(windowedProjection = false, quickPlayDisplay = 0),
+                nonPrimaryScreens = 0,
+                deckLinkDevices = 0,
+            ),
+        )
+        assertFalse(
+            shouldAutoOpenWindowedProjection(
+                projection = ProjectionSettings(windowedProjection = false, quickPlayDisplay = null),
+                nonPrimaryScreens = 1,
+                deckLinkDevices = 0,
+            ),
+        )
+        assertFalse(
+            shouldAutoOpenWindowedProjection(
+                projection = ProjectionSettings(windowedProjection = false, quickPlayDisplay = null),
+                nonPrimaryScreens = 0,
+                deckLinkDevices = 1,
+            ),
+        )
+    }
+
+    @Test
+    fun `opening an idle output window presents an already playing video`() {
+        assertTrue(
+            shouldPresentPlayingMediaOnOutputOpen(
+                showPresenterWindow = true,
+                anythingLive = false,
+                isLoaded = true,
+                isAudioFile = false,
+                isPlaying = true,
+            ),
+        )
+        assertFalse(
+            shouldPresentPlayingMediaOnOutputOpen(
+                showPresenterWindow = false,
+                anythingLive = false,
+                isLoaded = true,
+                isAudioFile = false,
+                isPlaying = true,
+            ),
+        )
+        assertFalse(
+            shouldPresentPlayingMediaOnOutputOpen(
+                showPresenterWindow = true,
+                anythingLive = true,
+                isLoaded = true,
+                isAudioFile = false,
+                isPlaying = true,
+            ),
+        )
+        assertFalse(
+            shouldPresentPlayingMediaOnOutputOpen(
+                showPresenterWindow = true,
+                anythingLive = false,
+                isLoaded = true,
+                isAudioFile = true,
+                isPlaying = true,
+            ),
+        )
+        assertFalse(
+            shouldPresentPlayingMediaOnOutputOpen(
+                showPresenterWindow = true,
+                anythingLive = false,
+                isLoaded = true,
+                isAudioFile = false,
+                isPlaying = false,
+            ),
+        )
     }
 
     // ── Following a section chosen somewhere else ───────────────────────────────

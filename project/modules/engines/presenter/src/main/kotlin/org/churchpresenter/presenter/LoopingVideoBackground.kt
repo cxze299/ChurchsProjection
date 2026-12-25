@@ -42,7 +42,7 @@ fun LoopingVideoBackground(
     val playable = rememberFileExists(videoPath) == true &&
         isVlcAvailable && !CrashReporter.videoBackgroundsDisabled
 
-    val spec = remember(videoPath) { SceneVideoSpec(videoPath, loop = true) }
+    val spec = remember(videoPath) { SceneVideoSpec(videoPath, loop = true, silent = true) }
     var frames by remember { mutableStateOf<StateFlow<ImageBitmap?>?>(null) }
     DisposableEffect(spec, playable) {
         if (playable) frames = SharedSceneVideoCache.acquire(spec, SILENT)

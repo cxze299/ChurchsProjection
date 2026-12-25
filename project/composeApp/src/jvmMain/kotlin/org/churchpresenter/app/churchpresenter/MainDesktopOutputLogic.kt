@@ -1,7 +1,7 @@
 package org.churchpresenter.app.churchpresenter
 
 import org.churchpresenter.settings.AppSettings
-import org.churchpresenter.sharedui.models.Tabs
+import org.churchpresenter.settings.ProjectionSettings
 import java.io.File
 
 /*
@@ -22,18 +22,49 @@ internal fun findLottiePresetFile(files: List<File>?, presetLabel: String, prese
     files?.find { it.nameWithoutExtension == presetLabel || it.nameWithoutExtension == presetId }
 
 /**
- * Whether the hidden audio player should be hosted here rather than by the Media tab.
+ * Whether the single master audio player should be hosted at the desktop root.
  *
- * The two players are mutually exclusive — only one decoder may run at a time — so this and
- * [shouldHostBackgroundVideo] must never both be true. Both take the media state as nullable, so
- * "there is no media view model" is decided here rather than left as a branch at the call site.
+ * Audio and video players are hosted once at the root rather than split between `MainDesktop` and
+ * `MediaTab`: splitting them across an `AnimatedContent` tab crossfade and async `PlayerReleaseThread`
+ * teardown allowed two VLC instances to play simultaneously with overlapping audio on tab switches.
+ * Mutually exclusive with [shouldHostBackgroundVideo] by construction.
  */
-internal fun shouldHostBackgroundAudio(isAudioFile: Boolean?, isPlaying: Boolean?, currentTab: Tabs): Boolean =
-    isAudioFile == true && isPlaying == true && currentTab != Tabs.MEDIA
+internal fun shouldHostBackgroundAudio(isAudioFile: Boolean?, isLoaded: Boolean?): Boolean =
+    isAudioFile == true && isLoaded == true
 
 /**
- * Whether the off-tab video decoder should be hosted here. Loaded rather than playing: it exists to
- * keep a frame on screen while the operator is elsewhere, which a paused video still needs.
+ * Whether the single master video decoder should be hosted at the desktop root.
+ * Loaded rather than playing: it decodes the first frame while paused and feeds every output
+ * (`MediaTab`, standalone/screen outputs, live preview, stage monitor) via `SharedVideoOutput`.
  */
-internal fun shouldHostBackgroundVideo(isAudioFile: Boolean?, isLoaded: Boolean?, currentTab: Tabs): Boolean =
-    isAudioFile == false && isLoaded == true && currentTab != Tabs.MEDIA
+internal fun shouldHostBackgroundVideo(isAudioFile: Boolean?, isLoaded: Boolean?): Boolean =
+    isAudioFile == false && isLoaded == true
+
+/**
+ * Whether going live on a single-screen machine with no external output or display target chosen
+ * should open the standalone projection window so video playback is actually visible on screen.
+ */
+internal fun shouldAutoOpenWindowedProjection(
+    projection: ProjectionSettings,
+    nonPrimaryScreens: Int,
+    deckLinkDevices: Int,
+): Boolean {
+    val hasOutputTarget = projection.windowedProjection || projection.quickPlayDisplay != null
+    val hasExternalOutput = nonPrimaryScreens > 0 || deckLinkDevices > 0
+    return !hasOutputTarget && !hasExternalOutput
+}
+
+/**
+ * Whether opening the projection window while nothing is live should put an already-playing
+ * video on screen, so starting playback before opening the standalone window still shows video.
+ */
+internal fun shouldPresentPlayingMediaOnOutputOpen(
+    showPresenterWindow: Boolean,
+    anythingLive: Boolean,
+    isLoaded: Boolean?,
+    isAudioFile: Boolean?,
+    isPlaying: Boolean?,
+): Boolean {
+    if (!showPresenterWindow || anythingLive) return false
+    return isLoaded == true && isAudioFile == false && isPlaying == true
+}

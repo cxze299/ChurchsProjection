@@ -256,15 +256,51 @@ class MediaTabPlaybackTest {
     fun `Go Live projects the media to Instance Link when wired`() {
         val presenter = FakeMediaOutput()
         val sent = mutableListOf<ScheduleItem>()
-        mediaTab(presenterManager = presenter, onInstanceLinkSendProject = { sent += it }) { vm, _ ->
+        var ensured = 0
+        mediaTab(
+            presenterManager = presenter,
+            onInstanceLinkSendProject = { sent += it },
+            onEnsureOutputTarget = { ensured++ },
+        ) { vm, _ ->
             loadUrl(vm, "https://example.org/clip.mp4")
             mediaButton(MediaLabel.GO_LIVE).performClick()
             waitForIdle()
 
+            assertEquals(1, ensured)
             assertEquals(Presenting.MEDIA, presenter.onAir.value)
             val item = sent.single() as ScheduleItem.MediaItem
             assertEquals(vm.mediaUrl, item.mediaUrl)
             assertEquals(vm.mediaType, item.mediaType)
+        }
+    }
+
+    @Test
+    fun `play puts the clip live when the output window is already open and idle`() {
+        val presenter = FakeMediaOutput().apply { setShowPresenterWindow(true) }
+        mediaTab(presenterManager = presenter) { vm, _ ->
+            loadUrl(vm, "https://example.org/clip.mp4")
+
+            mediaButton(MediaLabel.PLAY).performClick()
+            waitUntil { vm.isPlaying }
+
+            assertEquals(Presenting.MEDIA, presenter.onAir.value)
+            assertEquals("https://example.org/clip.mp4" to Constants.MEDIA_TYPE_URL, presenter.currentMedia)
+        }
+    }
+
+    @Test
+    fun `play stays in preview when another content type is already live`() {
+        val presenter = FakeMediaOutput().apply {
+            setShowPresenterWindow(true)
+            setPresentingMode(Presenting.BIBLE)
+        }
+        mediaTab(presenterManager = presenter) { vm, _ ->
+            loadUrl(vm, "https://example.org/clip.mp4")
+
+            mediaButton(MediaLabel.PLAY).performClick()
+            waitUntil { vm.isPlaying }
+
+            assertEquals(Presenting.BIBLE, presenter.onAir.value)
         }
     }
 

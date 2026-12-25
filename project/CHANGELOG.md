@@ -2,6 +2,14 @@
 
 ## 未发布
 
+### 2026-12-25
+
+- 修复视频播放出现重复声音以及独立投影窗口不显示视频的问题：
+  - 媒体主解码器统一托管到 `MainDesktopEffects` 单实例（不再在 `MediaTab` 与 `MainDesktopEffects` 之间重复挂载/切换销毁），并透传 `audioOutputDeviceId`；消除切换标签页时因 120ms 淡出过渡与 `PlayerReleaseThread` 异步停止导致的双 VLC 实例并发重音、进度跳回 0:00 与共享帧清空问题。
+  - 在 `SoftwareVideoPlayer`、`EmbeddedPlayback` 与 `EmbeddedVideoDecoder` 的 `playing` 及 `elementaryStreamSelected(AUDIO)` 回调中二次加固静音，防止首帧解码缓冲期声音泄露；`PreviewBus` 预览总线禁用嵌入视频音轨，避免与主输出双声；舞台监听区 `StageZoneContent` 改为直接复用 `SharedVideoOutputDisplay`，消除多余解码器。
+  - 修复独立窗口不显示视频：单屏无外接显示/DeckLink 目标时，媒体页“上屏”自动启用独立投影窗口；当独立窗口已打开且当前空闲时，点击媒体播放键/空格自动将视频上屏；先播放视频再打开空闲投影/独立窗口时（`MainDesktopEffects` + `shouldPresentPlayingMediaOnOutputOpen`）也自动将正在播放的视频切到投影输出；`SceneVideoCache` 改用 `openSoftwareVlc()`（macOS 使用 `CallbackMediaPlayerComponent`）并为循环背景视频传入 `:no-audio`，修复 macOS 视频背景与画布视频在独立窗口无画面或串音的问题。
+  - 验证范围：新增并更新 `MainDesktopBackgroundMediaTest`、`MediaTabPlaybackTest`、`SoftwarePlayerEventsTest`、`EmbeddedPlaybackTest`、`EmbeddedVideoDecoderTest`、`EmbeddedVideoDecoderFramesTest`、`SceneVideoCacheTest` 与 `StageMonitorScreenTest`；本机环境无 JDK 21，已通过 GitHub Actions CI 对全部受影响模块（`output-api`、`canvas-engine`、`presenter`、`live-output`、`media`、`media-engine` 及 `composeApp`）完成编译、修改文件零 Detekt 违规及单元测试校验；尚未执行本机 `Build-Mac.sh` 与实体多屏 GUI 实测。
+
 ### 2026-11-29
 
 - Windows、Mac Intel 和 Mac M-Silicon 统一通过 `cxze299/ChurchsProjection` 的 GitHub Releases 检查更新。新安装默认启动时检查，旧版尚未检查过的关闭状态自动迁移。

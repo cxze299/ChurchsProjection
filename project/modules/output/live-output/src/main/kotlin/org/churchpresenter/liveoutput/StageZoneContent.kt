@@ -51,7 +51,7 @@ import org.churchpresenter.songchords.ChordTransposer
 import org.churchpresenter.sharedui.utils.calculateAutoFitFontSize
 import org.churchpresenter.sharedui.utils.calculateChordChartFontSize
 import org.churchpresenter.presenter.ChordChart
-import org.churchpresenter.media.composables.SoftwareVideoPlayer
+import org.churchpresenter.media.composables.SharedVideoOutputDisplay
 import org.churchpresenter.media.viewmodel.MediaViewModel
 
 /**
@@ -200,14 +200,7 @@ internal fun ZoneContent(
         StageMonitorContentType.PICTURES -> SlideContent(data.currentImageBitmap)
         StageMonitorContentType.MEDIA -> {
             if (mediaViewModel != null && mediaViewModel.isLoaded && !mediaViewModel.isAudioFile) {
-                SoftwareVideoPlayer(
-                    viewModel = mediaViewModel,
-                    modifier = Modifier.fillMaxSize(),
-                    audioEnabled = false, // audio is handled by the main output
-                    // A mirror of the main output, so it must not report the end of the file
-                    // as well -- with looping armed that would spend two repeats per play.
-                    reportsPlaybackEnd = false
-                )
+                SharedVideoOutputDisplay(modifier = Modifier.fillMaxSize().testTag("stage_slide"))
             }
         }
         StageMonitorContentType.CLOCK -> CenteredText(data.clockText, style)

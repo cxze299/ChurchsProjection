@@ -54,7 +54,10 @@ interface PresentationPlayback {
     suspend fun runPresentationClock()
 }
 
-internal class PresentationPlaybackState(private val context: PresenterContext) : PresentationPlayback {
+internal class PresentationPlaybackState(
+    private val context: PresenterContext,
+    private val audioEnabled: Boolean = true,
+) : PresentationPlayback {
 
     private val _presentationFrame = mutableStateOf<PresentationFrame?>(null)
     override val presentationFrame: State<PresentationFrame?> = _presentationFrame
@@ -74,7 +77,7 @@ internal class PresentationPlaybackState(private val context: PresenterContext) 
         // fall through to the full (re)show, where starting from the pre-click state is correct.
         if (steppablePlayer(deck, slideIndex) != null) return
         val player = presentationPlayer?.takeIf { it.deck === deck }
-            ?: PresentationPlayer(deck).also { fresh ->
+            ?: PresentationPlayer(deck, audioEnabled = audioEnabled).also { fresh ->
                 presentationPlayer?.close()
                 presentationPlayer = fresh
             }

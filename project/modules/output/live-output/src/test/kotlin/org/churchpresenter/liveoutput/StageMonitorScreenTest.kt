@@ -35,6 +35,7 @@ import org.churchpresenter.core.models.scene.SceneSource
 import org.churchpresenter.core.models.bible.SelectedVerse
 import org.churchpresenter.sharedui.models.Presenting
 import org.churchpresenter.settings.utils.Constants
+import org.churchpresenter.media.composables.SharedVideoOutput
 import org.churchpresenter.media.viewmodel.LocalMediaViewModel
 import org.churchpresenter.media.viewmodel.MediaViewModel
 import java.awt.image.BufferedImage
@@ -793,6 +794,23 @@ class StageMonitorScreenTest {
             mediaViewModel = viewModel,
         ) {
             assertEquals(emptySet(), renderedText())
+        }
+    }
+
+    @Test
+    fun `a media zone with a loaded video renders the shared output frame without a second decoder`() {
+        SharedVideoOutput.frame.value = ImageBitmap(16, 16)
+        try {
+            val viewModel = MediaViewModel().apply { loadMedia("file:///tmp/clip.mp4", Constants.MEDIA_TYPE_LOCAL) }
+            screen(
+                sm = routing(StageMonitorContentType.MEDIA to StageMonitorZone.A),
+                slideContent = Presenting.MEDIA,
+                mediaViewModel = viewModel,
+            ) {
+                assertEquals(1, imageCount())
+            }
+        } finally {
+            SharedVideoOutput.frame.value = null
         }
     }
 

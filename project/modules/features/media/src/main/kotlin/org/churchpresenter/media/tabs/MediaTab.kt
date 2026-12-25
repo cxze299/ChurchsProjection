@@ -39,7 +39,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -85,8 +84,6 @@ import androidx.compose.material.icons.filled.Warning
 import org.churchpresenter.sharedui.composables.LocalWentLive
 import org.churchpresenter.sharedui.composables.SegmentedButtonItem
 import org.churchpresenter.media.composables.SharedVideoOutputDisplay
-import org.churchpresenter.media.composables.SoftwareVideoPlayer
-import org.churchpresenter.media.composables.VideoPlayer
 import org.churchpresenter.media.composables.isVlcArchMismatch
 import org.churchpresenter.media.composables.isVlcAvailable
 import org.churchpresenter.media.composables.isVlcLoadFailed
@@ -115,15 +112,6 @@ internal const val MEDIA_DISABLED_TRANSPORT_ALPHA = 0.38f
 internal val MEDIA_TRANSPORT_KEY_SIZE = 30.dp
 internal val MEDIA_PLAY_KEY_SIZE = 38.dp
 internal val MEDIA_VOLUME_SLIDER_WIDTH = 150.dp
-
-/**
- * Whether the tab composes the hidden VLC players behind its preview. Always true in the app.
- *
- * The tab's tests turn it off: on a machine with VLC installed those players really open the test's
- * made-up URL, and VLC's error for it pauses the view model at a moment of its own choosing, partway
- * through a test. The same reason `vlcAvailable` is a parameter, one level further in.
- */
-internal val LocalMediaVlcPlayers = staticCompositionLocalOf { true }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -156,6 +144,8 @@ fun MediaTab(
      *  PROJECT; only remote URLs (youtube/vimeo) will actually play on the primary — a "local" file
      *  path only exists on this machine's disk, not the primary's, a known limitation. */
     onInstanceLinkSendProject: ((ScheduleItem) -> Unit)? = null,
+    /** Ensures an output window exists on single-screen setups when going live with media. */
+    onEnsureOutputTarget: () -> Unit = {},
     /**
      * Whether VLC is usable, and if not, why.
      *
@@ -199,9 +189,8 @@ fun MediaTab(
     // pieces new lambdas each time, and a click handler keyed on its lambda would restart.
     val tab = remember(
         appSettings, onSettingsChange, onAddToSchedule, onSavePreset, backgroundTargets, onSetAsBackground,
-        isBackground, presenterManager, onInstanceLinkSendProject, state, scope, sourceTypeItems, selectFileLabel,
-        mediaFilesLabel,
-        shortcuts, wentLive, fileChooser,
+        isBackground, presenterManager, onInstanceLinkSendProject, onEnsureOutputTarget, state, scope,
+        sourceTypeItems, selectFileLabel, mediaFilesLabel, shortcuts, wentLive, fileChooser,
     ) {
         MediaTabScope(
             appSettings = appSettings,
@@ -213,6 +202,7 @@ fun MediaTab(
             isBackground = isBackground,
             presenterManager = presenterManager,
             onInstanceLinkSendProject = onInstanceLinkSendProject,
+            onEnsureOutputTarget = onEnsureOutputTarget,
             state = state,
             scope = scope,
             sourceTypeItems = sourceTypeItems,
@@ -316,12 +306,12 @@ private fun MediaTabScope.MediaPreviewCard(
         }
 
         // ── Content area ──────────────────────────────────────────────
+        // Playback is hosted once at MainDesktop root so switching tabs never runs two VLC
+        // decoders concurrently; this tab only displays the shared frame or audio status.
         val isPresenting =
             presenterManager?.isLive(Presenting.MEDIA) == true && presenterManager.showPresenterWindow.value
 
-        val vlcPlayers = LocalMediaVlcPlayers.current
         if (viewModel.isLoaded && viewModel.isAudioFile) {
-            if (vlcPlayers) VideoPlayer(viewModel = viewModel, modifier = Modifier.size(0.dp))
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     stringResource(Res.string.media_audio_continues),
@@ -330,10 +320,6 @@ private fun MediaTabScope.MediaPreviewCard(
                 )
             }
         } else {
-            if (viewModel.isLoaded && vlcPlayers) {
-                SoftwareVideoPlayer(viewModel = viewModel, modifier = Modifier.size(0.dp))
-            }
-
             // The shape of the output this media actually goes out on. Media can be routed to
             // several differently-shaped outputs at once, so which one the preview stands for is
             // the operator's to say -- the picker draws nothing until there is more than one.

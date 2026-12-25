@@ -6,6 +6,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.churchpresenter.media.viewmodel.MediaViewModel
 import uk.co.caprica.vlcj.media.TrackType
+import uk.co.caprica.vlcj.player.base.AudioApi
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.SubpictureApi
 import uk.co.caprica.vlcj.player.base.TrackDescription
@@ -41,12 +42,14 @@ class SoftwarePlayerEventsTest {
     private fun listener(
         viewModel: MediaViewModel = MediaViewModel(),
         reportsPlaybackEnd: Boolean = true,
+        audioEnabled: Boolean = true,
     ) = softwarePlayerEvents(
         viewModel = viewModel,
         firstFrameCaptured = mutableStateOf(false),
         gate = PlayerReleaseGate(),
         pauseTimer = mutableStateOf(null),
         reportsPlaybackEnd = reportsPlaybackEnd,
+        audioEnabled = audioEnabled,
     )
 
     // ── lengthChanged ────────────────────────────────────────────────────────────────────────
@@ -199,6 +202,36 @@ class SoftwarePlayerEventsTest {
 
         verify(exactly = 0) { mp.controls().pause() }
         verify(exactly = 0) { mp.controls().setTime(any()) }
+    }
+
+    @Test
+    fun `audio stream selection keeps paused load-grace decode muted and unmutes once playing`() {
+        val vm = MediaViewModel().apply {
+            loadMedia("https://example.org/clip.mp4", "url")
+            audio.setVolume(0.7f)
+        }
+        val mp = mockk<MediaPlayer>(relaxed = true)
+        val target = listener(vm)
+
+        target.elementaryStreamSelected(mp, TrackType.VIDEO, 0)
+        verify(exactly = 0) { mp.audio().setMute(any()) }
+
+        target.elementaryStreamSelected(mp, TrackType.AUDIO, 1)
+        verify { mp.audio().setMute(true) }
+
+        vm.play()
+        target.elementaryStreamSelected(mp, TrackType.AUDIO, 1)
+        verify { mp.audio().setVolume(70) }
+        verify { mp.audio().setMute(false) }
+
+        val mutedMp = mockk<MediaPlayer>(relaxed = true)
+        val mutedAudio = mockk<AudioApi>(relaxed = true)
+        every { mutedMp.audio() } returns mutedAudio
+        val silent = listener(vm, audioEnabled = false)
+        silent.elementaryStreamSelected(mutedMp, TrackType.AUDIO, 1)
+        silent.playing(mutedMp)
+        verify { mutedAudio.setMute(true) }
+        verify(exactly = 0) { mutedAudio.setMute(false) }
     }
 
     // ── finished ─────────────────────────────────────────────────────────────────────────────
