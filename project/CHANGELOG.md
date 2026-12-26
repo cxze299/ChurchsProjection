@@ -4,6 +4,10 @@
 
 ### 2026-12-26
 
+- 修复 macOS Apple Silicon (`macos-aarch64`) 打包阶段 `fetchBundledFfmpeg` 下载失败问题：
+  - 将 `project/gradle/ffmpeg-builds.properties` 中的 `macos-aarch64` 镜像由已无法解析的 `www.osxexperts.net` 更新为上游稳定的 `martin-riedl.de` 固定版本镜像（FFmpeg 9.1，`1795207104_9.1/ffmpeg.zip` 及对应 SHA-256 校验值）。
+  - 验证范围：已核对 `ffmpeg.zip` 响应 `HTTP/2 200` 与官方 `.sha256` 摘要一致，并在合入 `main` 后通过 GitHub Actions `Build Platforms` 工作流执行 `macos_arm64` DMG 打包验证。
+
 - 修复 macOS（Apple Silicon / Intel）原生文件选择弹窗中视频及媒体文件变灰无法选中的问题：
   - `FileKitFileChooser` 在 macOS 上跳过向 `FileKit 0.17.0` 传递扩展名过滤列表（`toFileKitType` 返回无扩展名限制的 `FileKitType.File()`、`allowedExtensions` 返回 `null`），规避 `MacOSFilePicker.toNsStringArray` 调用 `NSArray arrayWithObjects:` 缺少 `nil` 结尾及已废弃 `setAllowedFileTypes:` 导致 `.mp4` 等合法文件变灰无法点击的缺陷；保存对话框仍保留默认扩展名并由 `FileChooser.save` 统一补全/规范化扩展名，Windows 平台过滤行为保持不变。
   - 验证范围：新增 `MacOsFileKitFilterTest` 回归测试（7 项），通过 GitHub Actions `Tests` 工作流（运行 `#51900177075`）完成 `:shared-ui` 编译、`:shared-ui:test` 全部单元测试及 `:shared-ui:jacocoTestCoverageVerification` 覆盖率门禁校验（`detekt` 作业因仓库基线中 `:bible-tab` 等既有问题提前中止，未运行到 `:shared-ui:detekt`；`workflow_dispatch` 无 `BASE_SHA`，未触发变更测试 3 连跑）；本机无 JDK 21，通过 GitHub Actions `Build Platforms` 工作流构建 `macos_arm64` 安装包，尚未在实体 Mac GUI 中打开新包实测。
