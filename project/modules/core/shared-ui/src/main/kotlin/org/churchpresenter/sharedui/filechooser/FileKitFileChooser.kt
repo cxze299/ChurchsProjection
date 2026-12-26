@@ -9,6 +9,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
+import org.churchpresenter.settings.utils.Constants
 import java.awt.KeyboardFocusManager
 import java.io.File
 import java.nio.file.InvalidPathException
@@ -51,10 +52,11 @@ object FileKitFileChooser : FileChooser() {
         filters: List<FileNameExtensionFilter>,
         selectDirectory: Boolean,
         multiple: Boolean,
+        osName: String = "",
         openNative: suspend (PickerMode, FileKitType, PlatformFile) -> List<File>?
     ): List<Path>? {
         val mode = pickerMode(selectDirectory, multiple)
-        val picked = openNative(mode, filters.toFileKitType(), PlatformFile(path.toFile()))
+        val picked = openNative(mode, filters.toFileKitType(osName), PlatformFile(path.toFile()))
         return if (mode == PickerMode.MULTIPLE_FILES) {
             multipleSelection(picked)
         } else {
@@ -72,6 +74,7 @@ object FileKitFileChooser : FileChooser() {
         location: Path,
         suggestedName: String,
         filters: List<FileNameExtensionFilter>,
+        osName: String = "",
         saveNative: suspend (
             baseName: String,
             defaultExtension: String?,
@@ -81,7 +84,8 @@ object FileKitFileChooser : FileChooser() {
     ): Path? {
         val extensions = filters.allExtensions()
         val (baseName, extension) = saveNameParts(suggestedName, extensions)
-        val saved = saveNative(baseName, extension, allowedExtensions(extensions), PlatformFile(location.toFile()))
+        val allowed = allowedExtensions(extensions, osName)
+        val saved = saveNative(baseName, extension, allowed, PlatformFile(location.toFile()))
         return saved?.toPathOrNull()
     }
 
@@ -95,7 +99,8 @@ object FileKitFileChooser : FileChooser() {
         context = "FileKitFileChooser.chooseImpl",
         attempt = {
             val settings = dialogSettings(title)
-            openWith(path, filters, selectDirectory, multiple) { mode, type, directory ->
+            val osName = System.getProperty(Constants.SystemProperties.OS_NAME, "")
+            openWith(path, filters, selectDirectory, multiple, osName) { mode, type, directory ->
                 when (mode) {
                     PickerMode.DIRECTORY -> FileKit
                         .openDirectoryPicker(directory = directory, dialogSettings = settings)
@@ -127,7 +132,8 @@ object FileKitFileChooser : FileChooser() {
         context = "FileKitFileChooser.saveImpl",
         attempt = {
             val settings = dialogSettings(title)
-            saveWith(location, suggestedName, filters) { baseName, extension, allowed, directory ->
+            val osName = System.getProperty(Constants.SystemProperties.OS_NAME, "")
+            saveWith(location, suggestedName, filters, osName) { baseName, extension, allowed, directory ->
                 FileKit.openFileSaver(
                     suggestedName = baseName,
                     defaultExtension = extension,
@@ -201,13 +207,29 @@ internal fun saveNameParts(suggestedName: String, extensions: List<String>): Pai
 }
 
 /**
+ * Whether [osName] identifies macOS.
+ *
+ * FileKit 0.17.0 builds the `NSArray` for `NSOpenPanel`/`NSSavePanel` `setAllowedFileTypes:`
+ * via `arrayWithObjects:` without a trailing `nil` sentinel (and relies on the deprecated
+ * `setAllowedFileTypes:` API), which corrupts extension filtering on Apple Silicon macOS and
+ * greys out valid files such as `.mp4`. Omitting the native extension filter on macOS keeps the
+ * native panel usable while [FileChooser.save] still enforces the saved extension on return.
+ */
+internal fun isMacOs(osName: String): Boolean {
+    val name = osName.lowercase()
+    return "mac" in name || "darwin" in name
+}
+
+/**
  * The extensions the native saver restricts to, or null for no restriction.
  *
  * An empty set is not the same as null here: FileKit reads null as "any file" but an empty set
- * as a saver that permits nothing, which would leave the operator unable to save at all.
+ * as a saver that permits nothing, which would leave the operator unable to save at all. On macOS
+ * this returns null to bypass FileKit's broken `setAllowedFileTypes:` array construction; the base
+ * class [FileChooser.save] still guarantees the saved file carries a matching extension.
  */
-internal fun allowedExtensions(extensions: List<String>): Set<String>? =
-    extensions.takeIf { it.isNotEmpty() }?.toSet()
+internal fun allowedExtensions(extensions: List<String>, osName: String = ""): Set<String>? =
+    if (isMacOs(osName)) null else extensions.takeIf { it.isNotEmpty() }?.toSet()
 
 /**
  * Which window a native dialog should hang off, given the [activeWindow] the toolkit reports
@@ -232,11 +254,15 @@ internal fun chooseParentWindow(
 internal fun List<FileNameExtensionFilter>.allExtensions(): List<String> =
     flatMap { it.extensions.toList() }.distinct()
 
-internal fun List<FileNameExtensionFilter>.toFileKitType(): FileKitType =
-    allExtensions()
-        .takeIf { it.isNotEmpty() }
-        ?.let { FileKitType.File(it) }
-        ?: FileKitType.File()
+internal fun List<FileNameExtensionFilter>.toFileKitType(osName: String = ""): FileKitType =
+    if (isMacOs(osName)) {
+        FileKitType.File()
+    } else {
+        allExtensions()
+            .takeIf { it.isNotEmpty() }
+            ?.let { FileKitType.File(it) }
+            ?: FileKitType.File()
+    }
 
 /**
  * Windows can hand back a virtual shell item (e.g. the "This PC" node,

@@ -4,6 +4,10 @@
 
 ### 2026-12-26
 
+- 修复 macOS（Apple Silicon / Intel）原生文件选择弹窗中视频及媒体文件变灰无法选中的问题：
+  - `FileKitFileChooser` 在 macOS 上跳过向 `FileKit 0.17.0` 传递扩展名过滤列表（`toFileKitType` 返回无扩展名限制的 `FileKitType.File()`、`allowedExtensions` 返回 `null`），规避 `MacOSFilePicker.toNsStringArray` 调用 `NSArray arrayWithObjects:` 缺少 `nil` 结尾及已废弃 `setAllowedFileTypes:` 导致 `.mp4` 等合法文件变灰无法点击的缺陷；保存对话框仍保留默认扩展名并由 `FileChooser.save` 统一补全/规范化扩展名，Windows 平台过滤行为保持不变。
+  - 验证范围：新增 `MacOsFileKitFilterTest` 回归测试（7 项），通过 GitHub Actions `Tests` 工作流（运行 `#51900177075`）完成 `:shared-ui` 编译、`:shared-ui:test` 全部单元测试及 `:shared-ui:jacocoTestCoverageVerification` 覆盖率门禁校验（`detekt` 作业因仓库基线中 `:bible-tab` 等既有问题提前中止，未运行到 `:shared-ui:detekt`；`workflow_dispatch` 无 `BASE_SHA`，未触发变更测试 3 连跑）；本机无 JDK 21，通过 GitHub Actions `Build Platforms` 工作流构建 `macos_arm64` 安装包，尚未在实体 Mac GUI 中打开新包实测。
+
 - 所有开始播放的媒体自动推送到投影屏幕，且投影内容默认裁切铺满、各投影屏幕默认全屏铺满：
   - `MediaTabScope.togglePlayback` 不再限制于“独立窗口已打开且当前空闲”；点击媒体播放键或按空格开始播放时，无论投影窗口当前是否隐藏或正在显示其他内容，均自动确保投影输出目标可用（单屏无外接显示/DeckLink 时自动开启独立窗口）、切换到 `Presenting.MEDIA` 并显示投影窗口；已同源上屏后暂停再续播不重复记录历史。
   - `MainDesktopEffects` 监听 `mediaViewModel.isPlaying` / `mediaUrl`（`shouldAutoProjectPlayingMedia`），并在 `onCuePlaybackStarted` 与自动上屏路径复用 `ensureProjectionOutputTarget()`，统一覆盖右侧实时预览播放按钮、手机遥控器（`MediaRemoteWiring`）、日程线索及远端同步触发的媒体播放。
