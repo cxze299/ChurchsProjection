@@ -277,7 +277,7 @@ class PicturesTabOptionsTest {
 
     @Test
     fun `hovering the scale button names the mode every output is in`() = tab { _ ->
-        val label = "Picture scale on every output: Fit"
+        val label = "Picture scale on every output: Fill"
         mainClock.autoAdvance = false
         pictureButton(label).performMouseInput { moveTo(center) }
         mainClock.advanceTimeBy(2_000)

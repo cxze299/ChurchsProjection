@@ -49,7 +49,7 @@ class MediaTabScaleTest {
 
     @Test
     fun `nothing loaded, the button is disabled and saves nothing`() = mediaTab { _, reports ->
-        mediaButton("Video scale on every output: Fit").assertIsNotEnabled().performClick()
+        mediaButton("Video scale on every output: Fill").assertIsNotEnabled().performClick()
         waitForIdle()
 
         assertNull(reports.settingsAfterChange)

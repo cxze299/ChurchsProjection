@@ -42,9 +42,9 @@ class PicturesTabScaleTest {
         clickingFrom(OutputScaleMode.STRETCH, "Stretch", OutputScaleMode.FIT)
 
     @Test
-    fun `without saved settings the button reads fit`() = picturesTab { _, _ ->
+    fun `without saved settings the button reads fill`() = picturesTab { _, _ ->
         // A tab composed with no settings at all still has to say what the output is doing.
-        pictureButton("Picture scale on every output: Fit").assertExists()
+        pictureButton("Picture scale on every output: Fill").assertExists()
     }
 
     @Test

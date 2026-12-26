@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.churchpresenter.canvas.DeckLinkManager
 import org.churchpresenter.media.composables.SoftwareVideoPlayer
 import org.churchpresenter.media.composables.VideoPlayer
 import org.churchpresenter.media.composables.isVlcAvailable
@@ -77,32 +78,7 @@ internal fun MainDesktopScope.TrailingEffects() {
         scheduleViewModel.onRowActions = live.onRowActions
     }
 
-    // A clip a cue started belongs on the live output: being handed the row cleared it, and
-    // nothing else will push it back. See MediaViewModel.onCuePlaybackStarted.
-    LaunchedEffect(mediaViewModel, presenterManager) {
-        mediaViewModel?.onCuePlaybackStarted = { url, type ->
-            presenterManager.setCurrentMedia(url, type)
-            presenterManager.setPresentingMode(Presenting.MEDIA)
-            presenterManager.setShowPresenterWindow(true)
-        }
-    }
-
-    // If a video is already playing when the operator opens the standalone/projection window on an
-    // idle output, immediately show it on screen instead of opening a blank black window.
-    LaunchedEffect(presenterManager.showPresenterWindow.value) {
-        val vm = mediaViewModel ?: return@LaunchedEffect
-        val presentOnOpen = shouldPresentPlayingMediaOnOutputOpen(
-            showPresenterWindow = presenterManager.showPresenterWindow.value,
-            anythingLive = presenterManager.mediaOutput.anythingLive,
-            isLoaded = vm.isLoaded,
-            isAudioFile = vm.isAudioFile,
-            isPlaying = vm.isPlaying,
-        )
-        if (presentOnOpen) {
-            presenterManager.setCurrentMedia(vm.mediaUrl, vm.mediaType)
-            presenterManager.setPresentingMode(Presenting.MEDIA)
-        }
-    }
+    MediaAutoProjectionEffects()
 
     RemoteCommandEffects(
         appSettings = appSettings,
@@ -187,6 +163,63 @@ internal fun MainDesktopScope.TrailingEffects() {
                 "obs.enabled" to appSettings.obsSettings.enabled.toString(),
                 "server.enabled" to appSettings.serverSettings.enabled.toString()
             ))
+        }
+    }
+}
+
+@Composable
+private fun MainDesktopScope.MediaAutoProjectionEffects() {
+    // A clip a cue started belongs on the live output: being handed the row cleared it, and
+    // nothing else will push it back. See MediaViewModel.onCuePlaybackStarted.
+    LaunchedEffect(mediaViewModel, presenterManager) {
+        mediaViewModel?.onCuePlaybackStarted = { url, type ->
+            ensureProjectionOutputTarget()
+            presenterManager.setCurrentMedia(url, type)
+            presenterManager.setPresentingMode(Presenting.MEDIA)
+            presenterManager.setShowPresenterWindow(true)
+        }
+    }
+
+    // Any media that starts playing (from MediaTab, LivePreviewPanel, companion remote, etc.)
+    // is automatically sent to the projection screen, opening the standalone window if needed.
+    LaunchedEffect(mediaViewModel?.isPlaying, mediaViewModel?.mediaUrl) {
+        val vm = mediaViewModel ?: return@LaunchedEffect
+        if (shouldAutoProjectPlayingMedia(vm.isLoaded, vm.isPlaying)) {
+            ensureProjectionOutputTarget()
+            presenterManager.setCurrentMedia(vm.mediaUrl, vm.mediaType)
+            presenterManager.setPresentingMode(Presenting.MEDIA)
+            presenterManager.setShowPresenterWindow(true)
+        }
+    }
+
+    // If a video is already playing when the operator opens the standalone/projection window on an
+    // idle output, immediately show it on screen instead of opening a blank black window.
+    LaunchedEffect(presenterManager.showPresenterWindow.value) {
+        val vm = mediaViewModel ?: return@LaunchedEffect
+        val presentOnOpen = shouldPresentPlayingMediaOnOutputOpen(
+            showPresenterWindow = presenterManager.showPresenterWindow.value,
+            anythingLive = presenterManager.mediaOutput.anythingLive,
+            isLoaded = vm.isLoaded,
+            isAudioFile = vm.isAudioFile,
+            isPlaying = vm.isPlaying,
+        )
+        if (presentOnOpen) {
+            presenterManager.setCurrentMedia(vm.mediaUrl, vm.mediaType)
+            presenterManager.setPresentingMode(Presenting.MEDIA)
+        }
+    }
+}
+
+/** Ensures an output target exists on single-screen setups by enabling windowed projection. */
+internal fun MainDesktopScope.ensureProjectionOutputTarget() {
+    val nonPrimaryScreens = if (GraphicsEnvironment.isHeadless()) 0 else {
+        val env = GraphicsEnvironment.getLocalGraphicsEnvironment()
+        nonPrimaryIndices(env.screenDevices.toList(), env.defaultScreenDevice).size
+    }
+    val deckLinkDevices = DeckLinkManager.knownDevices.value?.size ?: 0
+    if (shouldAutoOpenWindowedProjection(appSettings.projectionSettings, nonPrimaryScreens, deckLinkDevices)) {
+        onSettingsChange {
+            it.copy(projectionSettings = it.projectionSettings.copy(windowedProjection = true))
         }
     }
 }

@@ -13,6 +13,7 @@ import org.churchpresenter.sharedui.models.Presenting
 import org.churchpresenter.sharedui.testing.FakeFileChooser
 import org.churchpresenter.sharedui.utils.ShortcutMap
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -56,6 +57,16 @@ class MediaTabKeysTest {
         val vm = loaded()
         assertTrue(scope().handleKey(vm, keyDown(Key.Spacebar)))
         assertTrue(vm.isPlaying)
+    }
+
+    @Test
+    fun `space starting playback automatically projects the clip onto the output screen`() {
+        val output = FakeMediaOutput().apply { setShowPresenterWindow(false) }
+        val vm = loaded()
+        assertTrue(scope(output).handleKey(vm, keyDown(Key.Spacebar)))
+        assertTrue(vm.isPlaying)
+        assertTrue(output.showPresenterWindow.value)
+        assertEquals(Presenting.MEDIA, output.onAir.value)
     }
 
     @Test

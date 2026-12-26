@@ -30,8 +30,6 @@ import org.churchpresenter.sharedui.utils.UsageEvent
 import org.churchpresenter.sharedui.utils.UsageEvents
 import org.churchpresenter.core.models.schedule.ScheduleItem
 import org.churchpresenter.settings.utils.Constants
-import org.churchpresenter.canvas.DeckLinkManager
-import java.awt.GraphicsEnvironment
 import java.util.UUID
 import org.churchpresenter.app.churchpresenter.tabs.AppWebTab
 
@@ -211,18 +209,7 @@ internal fun MainDesktopScope.MediaTabPane() {
         presenterManager = presenterManager.mediaOutput,
         instanceLinkMediaStreamUrl = link.mediaStreamUrl,
         onInstanceLinkSendProject = link.sendProject,
-        onEnsureOutputTarget = {
-            val nonPrimaryScreens = if (GraphicsEnvironment.isHeadless()) 0 else {
-                val env = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                nonPrimaryIndices(env.screenDevices.toList(), env.defaultScreenDevice).size
-            }
-            val deckLinkDevices = DeckLinkManager.knownDevices.value?.size ?: 0
-            if (shouldAutoOpenWindowedProjection(appSettings.projectionSettings, nonPrimaryScreens, deckLinkDevices)) {
-                onSettingsChange {
-                    it.copy(projectionSettings = it.projectionSettings.copy(windowedProjection = true))
-                }
-            }
-        },
+        onEnsureOutputTarget = { ensureProjectionOutputTarget() },
         previewOutputPicker = { pickerModifier ->
             PreviewOutputPicker(
                 appSettings, Constants.PREVIEW_TAB_MEDIA, Presenting.MEDIA, onSettingsChange, pickerModifier,

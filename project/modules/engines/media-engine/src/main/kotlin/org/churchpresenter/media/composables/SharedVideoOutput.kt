@@ -41,7 +41,7 @@ private val emptyFramePlaceholder: ImageBitmap by lazy {
  * [contentScale] is the output's scale mode -- `AppSettings.mediaScaleMode`, through `contentScale`.
  */
 @Composable
-fun SharedVideoOutputDisplay(modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit) {
+fun SharedVideoOutputDisplay(modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     Image(
         bitmap = SharedVideoOutput.frame.value ?: emptyFramePlaceholder,
         contentDescription = null,
