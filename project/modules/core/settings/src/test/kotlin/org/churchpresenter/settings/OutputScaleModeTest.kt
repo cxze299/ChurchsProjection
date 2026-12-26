@@ -11,12 +11,11 @@ class OutputScaleModeTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
-    fun `a settings file written before the scale button existed reads as fit`() {
-        // Fit is what both tabs drew before there was a choice, so an upgrade must not change it.
+    fun `a settings file without explicit scale defaults to crop-fill`() {
         val settings = json.decodeFromString<AppSettings>("""{"pictureSettings":{}}""")
 
-        assertEquals(OutputScaleMode.FIT, settings.pictureSettings.scaleMode)
-        assertEquals(OutputScaleMode.FIT, settings.mediaScaleMode)
+        assertEquals(OutputScaleMode.FILL, settings.pictureSettings.scaleMode)
+        assertEquals(OutputScaleMode.FILL, settings.mediaScaleMode)
     }
 
     @Test
@@ -29,7 +28,7 @@ class OutputScaleModeTest {
 
             assertEquals(mode, decoded.pictureSettings.scaleMode)
             assertEquals(mode, decoded.mediaScaleMode)
-            if (mode != OutputScaleMode.FIT) {
+            if (mode != OutputScaleMode.FILL) {
                 // The names a Canvas source's scale is saved under, so the two read alike.
                 assertTrue(encoded.contains("\"mediaScaleMode\":\"${mode.name}\""), encoded)
             }

@@ -87,6 +87,6 @@ class ProfileStylingResolutionTest {
         val other = OutputProfile(id = "stage")
         assertEquals("#FFFF00", global.resolvedFor(profile).sttSettings.textColor)
         assertEquals(STTSettings().textColor, global.resolvedFor(other).sttSettings.textColor)
-        assertEquals(OutputScaleMode.FIT, global.resolvedFor(other).pictureSettings.scaleMode)
+        assertEquals(OutputScaleMode.FILL, global.resolvedFor(other).pictureSettings.scaleMode)
     }
 }

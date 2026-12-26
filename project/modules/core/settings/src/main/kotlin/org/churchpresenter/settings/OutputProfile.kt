@@ -108,9 +108,9 @@ data class OutputProfile(
     /** How video subtitles look on this output. */
     val mediaSettings: MediaSettings = MediaSettings(),
     /** How a picture or slide meets this output's shape: fit, fill or stretch. */
-    val pictureScaleMode: OutputScaleMode = OutputScaleMode.FIT,
+    val pictureScaleMode: OutputScaleMode = OutputScaleMode.FILL,
     /** How a video meets this output's shape: fit, fill or stretch. */
-    val mediaScaleMode: OutputScaleMode = OutputScaleMode.FIT,
+    val mediaScaleMode: OutputScaleMode = OutputScaleMode.FILL,
     /** Whether a website shows here in its desktop or mobile layout, or as the Web tab's button says. */
     val webPageView: WebPageView = WebPageView.FOLLOW_WEB_TAB,
     /**

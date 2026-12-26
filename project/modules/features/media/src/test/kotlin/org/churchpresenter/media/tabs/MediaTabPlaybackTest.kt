@@ -275,32 +275,50 @@ class MediaTabPlaybackTest {
     }
 
     @Test
-    fun `play puts the clip live when the output window is already open and idle`() {
-        val presenter = FakeMediaOutput().apply { setShowPresenterWindow(true) }
-        mediaTab(presenterManager = presenter) { vm, _ ->
+    fun `play automatically projects loaded media and opens the output window when hidden`() {
+        val presenter = FakeMediaOutput().apply { setShowPresenterWindow(false) }
+        var ensured = 0
+        mediaTab(
+            presenterManager = presenter,
+            onEnsureOutputTarget = { ensured++ },
+        ) { vm, _ ->
             loadUrl(vm, "https://example.org/clip.mp4")
 
             mediaButton(MediaLabel.PLAY).performClick()
             waitUntil { vm.isPlaying }
 
+            assertEquals(1, ensured)
+            assertTrue(presenter.showPresenterWindow.value)
             assertEquals(Presenting.MEDIA, presenter.onAir.value)
             assertEquals("https://example.org/clip.mp4" to Constants.MEDIA_TYPE_URL, presenter.currentMedia)
+
+            mediaButton(MediaLabel.PAUSE).performClick()
+            waitUntil { !vm.isPlaying }
+            mediaButton(MediaLabel.PLAY).performClick()
+            waitUntil { vm.isPlaying }
+            assertEquals(1, ensured)
         }
     }
 
     @Test
-    fun `play stays in preview when another content type is already live`() {
+    fun `play automatically switches the projection screen to media even when another mode is live`() {
         val presenter = FakeMediaOutput().apply {
             setShowPresenterWindow(true)
             setPresentingMode(Presenting.BIBLE)
         }
-        mediaTab(presenterManager = presenter) { vm, _ ->
+        var ensured = 0
+        mediaTab(
+            presenterManager = presenter,
+            onEnsureOutputTarget = { ensured++ },
+        ) { vm, _ ->
             loadUrl(vm, "https://example.org/clip.mp4")
 
             mediaButton(MediaLabel.PLAY).performClick()
             waitUntil { vm.isPlaying }
 
-            assertEquals(Presenting.BIBLE, presenter.onAir.value)
+            assertEquals(1, ensured)
+            assertEquals(Presenting.MEDIA, presenter.onAir.value)
+            assertEquals("https://example.org/clip.mp4" to Constants.MEDIA_TYPE_URL, presenter.currentMedia)
         }
     }
 

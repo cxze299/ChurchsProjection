@@ -2,6 +2,15 @@
 
 ## 未发布
 
+### 2026-12-26
+
+- 所有开始播放的媒体自动推送到投影屏幕，且投影内容默认裁切铺满、各投影屏幕默认全屏铺满：
+  - `MediaTabScope.togglePlayback` 不再限制于“独立窗口已打开且当前空闲”；点击媒体播放键或按空格开始播放时，无论投影窗口当前是否隐藏或正在显示其他内容，均自动确保投影输出目标可用（单屏无外接显示/DeckLink 时自动开启独立窗口）、切换到 `Presenting.MEDIA` 并显示投影窗口；已同源上屏后暂停再续播不重复记录历史。
+  - `MainDesktopEffects` 监听 `mediaViewModel.isPlaying` / `mediaUrl`（`shouldAutoProjectPlayingMedia`），并在 `onCuePlaybackStarted` 与自动上屏路径复用 `ensureProjectionOutputTarget()`，统一覆盖右侧实时预览播放按钮、手机遥控器（`MediaRemoteWiring`）、日程线索及远端同步触发的媒体播放。
+  - 视频与图片默认缩放改为 `OutputScaleMode.FILL` / `ContentScale.Crop`（`AppSettings`、`OutputProfile`、`PictureSettings`、`MediaPresenter`、`SharedVideoOutputDisplay`、`SoftwareVideoPlayer`、`PicturePresenter`），自动裁切溢出边缘铺满投影屏幕、消除黑边。
+  - `PresenterWindows` 中各单屏投影输出（`ScreenOutputs` 与 `KeyOutputWindow`）默认使用 `WindowPlacement.Fullscreen` 无边框全屏铺满整块物理屏幕（多屏拼接输出保持合并矩形 `Floating` 铺跨）。
+  - 验证范围：更新并新增 `MediaTabPlaybackTest`、`MediaTabKeysTest`、`MainDesktopBackgroundMediaTest`、`PresenterWindowsLayoutTest`、`OutputScaleModeTest`、`ProfileStylingMigrationTest` 与 `ProfileStylingResolutionTest`；通过 GitHub Actions CI 编译、修改文件零 Detekt 违规及受影响模块单元测试与覆盖率校验；本机无 JDK 21，尚未执行 `Build-Mac.sh` 与实体多屏 GUI 实测。
+
 ### 2026-12-25
 
 - 修复视频播放出现重复声音以及独立投影窗口不显示视频的问题：

@@ -1,6 +1,6 @@
 # ChurchsProjection 协同工作档案
 
-更新日期：2026-12-25。共同维护者：Codex、Antigravity。项目负责人：cxze299。
+更新日期：2026-12-26。共同维护者：Codex、Antigravity。项目负责人：cxze299。
 
 本文件汇集本会话的项目需求、用户选择、当前实现、协作规则、构建发布流程及验证记录。仓库根目录 `agentswork.md` 为主要维护文件，`project/agentswork.md` 保存相同内容，便于从工程目录开始工作的代理读取。本文中的源码路径均相对仓库根目录。
 
@@ -359,9 +359,9 @@ P12 导出文件和 P8 密钥按照工作流要求编码后配置。证书签名
 
 | 项目 | 状态 |
 | --- | --- |
-| 最近完成任务 | 2026-12-25，由 Antigravity 修复视频播放重复声音与独立投影窗口不显示视频的问题 |
-| 本次验证 | 新增并更新 `MainDesktopBackgroundMediaTest`、`MediaTabPlaybackTest`、`SoftwarePlayerEventsTest`、`EmbeddedPlaybackTest`、`EmbeddedVideoDecoderTest`、`EmbeddedVideoDecoderFramesTest`、`SceneVideoCacheTest` 与 `StageMonitorScreenTest`，通过 GitHub Actions CI 对全部受影响模块（`output-api`、`canvas-engine`、`presenter`、`live-output`、`media`、`media-engine` 及 `composeApp`）完成编译、修改文件零 Detekt 违规及单元测试校验；本机无 JDK 21，未执行 `Build-Mac.sh` 与实体多屏实测 |
-| 本次文件范围 | `MainDesktopEffects.kt`、`MainDesktopOutputLogic.kt`、`TabPanesWiring.kt`、`MediaTab.kt`、`MediaTabScope.kt`、`MediaSourceBar.kt`、`MediaControlsBar.kt`、`MediaOutput.kt`、`PresenterMediaOutput.kt`、`SoftwareFrames.kt`、`SoftwareVideoPlayer.kt`、`EmbeddedPlayback.kt`、`EmbeddedVideoDecoder.kt`、`SceneVideoCache.kt`、`LoopingVideoBackground.kt`、`StageZoneContent.kt`、`PresentationPlayer.kt`、`PresentationPlayback.kt`、`PresenterManager.kt`、`PreviewBus.kt`、相关回归测试、`CHANGELOG.md` 及两份 `agentswork.md` |
+| 最近完成任务 | 2026-12-26，由 Antigravity 实现所有开始播放的媒体自动上屏、视频/图片默认裁切铺满全屏（`FILL`/`Crop`）及各投影屏幕默认无边框全屏铺满 |
+| 本次验证 | 新增并更新 `MediaTabPlaybackTest`、`MediaTabKeysTest`、`MainDesktopBackgroundMediaTest`、`PresenterWindowsLayoutTest`、`OutputScaleModeTest`、`ProfileStylingMigrationTest` 与 `ProfileStylingResolutionTest`，通过 GitHub Actions CI 对受影响模块（`settings`、`media-engine`、`slides-engine`、`media` 及 `composeApp`）完成编译、修改文件零 Detekt 违规及单元测试校验；本机无 JDK 21，未执行 `Build-Mac.sh` 与实体多屏实测 |
+| 本次文件范围 | `MediaTabScope.kt`、`MainDesktopOutputLogic.kt`、`MainDesktopEffects.kt`、`TabPanesWiring.kt`、`PresenterWindows.kt`、`AppSettings.kt`、`OutputProfile.kt`、`PictureSettings.kt`、`MediaPresenter.kt`、`SharedVideoOutput.kt`、`SoftwareVideoPlayer.kt`、`PicturePresenter.kt`、相关回归测试、`project/CHANGELOG.md` 及两份 `agentswork.md` |
 | 本机与发布状态 | 当前代码已在分支提交并准备合并至 `main`；本机无 JDK 21，未执行本地 `Build-Mac.sh` 打包，需在带 JDK 21 环境或 GitHub Actions 构建新版安装包 |
 | 共享责任 | Codex 与 Antigravity 接手任务前读取本文，完成关键修改后同步更新两份文件 |
 | 后续任务来源 | 用户的新需求、实际测试反馈及当前任务中发现的必要问题 |

@@ -9,7 +9,7 @@ data class PictureSettings(
     val autoScrollInterval: Float = 5f, // seconds
     val isLooping: Boolean = true,
     /** How each picture meets the output -- the Pictures tab's scale button. */
-    val scaleMode: OutputScaleMode = OutputScaleMode.FIT,
+    val scaleMode: OutputScaleMode = OutputScaleMode.FILL,
     val transitionDuration: Float = 500f, // milliseconds
     val animationType: String = Constants.ANIMATION_CROSSFADE
 )

@@ -98,6 +98,14 @@ class MainDesktopBackgroundMediaTest {
     }
 
     @Test
+    fun `any loaded media that starts playing is automatically projected`() {
+        assertTrue(shouldAutoProjectPlayingMedia(isLoaded = true, isPlaying = true))
+        assertFalse(shouldAutoProjectPlayingMedia(isLoaded = true, isPlaying = false))
+        assertFalse(shouldAutoProjectPlayingMedia(isLoaded = false, isPlaying = true))
+        assertFalse(shouldAutoProjectPlayingMedia(isLoaded = null, isPlaying = null))
+    }
+
+    @Test
     fun `opening an idle output window presents an already playing video`() {
         assertTrue(
             shouldPresentPlayingMediaOnOutputOpen(

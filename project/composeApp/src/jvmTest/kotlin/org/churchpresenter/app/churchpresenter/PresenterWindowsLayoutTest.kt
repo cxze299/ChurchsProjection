@@ -1,6 +1,7 @@
 package org.churchpresenter.app.churchpresenter
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import org.churchpresenter.sharedui.utils.LocalSimulateMissingOutputs
 import androidx.compose.foundation.layout.Box
@@ -165,6 +166,8 @@ class PresenterWindowsLayoutTest {
             assertEquals(1920.dp, first.state.size.width)
             assertEquals(3360.dp, second.state.position.x)
             assertTrue(first.undecorated && !first.resizable && first.alwaysOnTop)
+            assertEquals(WindowPlacement.Fullscreen, first.state.placement)
+            assertEquals(WindowPlacement.Fullscreen, second.state.placement)
             assertEquals(false, first.hideCursor)
         }
 

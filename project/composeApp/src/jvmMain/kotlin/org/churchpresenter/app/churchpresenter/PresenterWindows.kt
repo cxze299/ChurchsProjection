@@ -572,9 +572,10 @@ private fun ScreenOutputs(
 
     val primaryRole = slot.assignment.primaryOutputRole
 
+    val targetPlacement = if (slot.merge == null) WindowPlacement.Fullscreen else WindowPlacement.Floating
     val windowState = remember(slot.index) {
         WindowState(
-            placement = WindowPlacement.Floating,
+            placement = targetPlacement,
             position = WindowPosition(b.x.dp, b.y.dp),
             width = b.width.dp,
             height = b.height.dp
@@ -583,9 +584,10 @@ private fun ScreenOutputs(
 
     // Keyed on the rectangle, not the display's index: a merge, an unmerge or a display
     // moving all change where the window belongs without changing which slot it is.
-    LaunchedEffect(b) {
+    LaunchedEffect(b, targetPlacement) {
         windowState.position = WindowPosition(b.x.dp, b.y.dp)
         windowState.size = DpSize(b.width.dp, b.height.dp)
+        windowState.placement = targetPlacement
     }
 
     val presenterTitle = stringResource(Res.string.presenter_view_title, slot.index + 1)
@@ -657,7 +659,7 @@ private fun KeyOutputWindow(
     val keyWindowState = remember(slot.index, keyScreenIndex) {
         val b = screens[keyScreenIndex].defaultConfiguration.bounds
         WindowState(
-            placement = WindowPlacement.Floating,
+            placement = WindowPlacement.Fullscreen,
             position = WindowPosition(b.x.dp, b.y.dp),
             width = b.width.dp,
             height = b.height.dp

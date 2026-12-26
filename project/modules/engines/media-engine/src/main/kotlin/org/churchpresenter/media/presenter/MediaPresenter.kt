@@ -31,7 +31,7 @@ fun MediaPresenter(
     profileId: String = "",
     mediaSettings: MediaSettings = MediaSettings(),
     /** How the video meets the output -- `AppSettings.mediaScaleMode`, through `contentScale`. */
-    contentScale: ContentScale = ContentScale.Fit,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     // Key mode: solid white frame (mixer sees "fully visible")
     if (outputRole == Constants.OUTPUT_ROLE_KEY) {

@@ -55,6 +55,16 @@ internal fun shouldAutoOpenWindowedProjection(
 }
 
 /**
+ * Whether starting media playback should automatically put the loaded media on the projection
+ * screen, covering every playback trigger (Media tab, live preview controls, companion remote,
+ * or schedule/cue playback).
+ */
+internal fun shouldAutoProjectPlayingMedia(
+    isLoaded: Boolean?,
+    isPlaying: Boolean?,
+): Boolean = isLoaded == true && isPlaying == true
+
+/**
  * Whether opening the projection window while nothing is live should put an already-playing
  * video on screen, so starting playback before opening the standalone window still shows video.
  */

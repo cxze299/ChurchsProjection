@@ -134,7 +134,7 @@ class ProfileStylingMigrationTest {
         val bare = decode("""{"settingsVersion":13,"projectionSettings":{"outputProfiles":[{"id":"a"}]}}""")
             .projectionSettings.outputProfiles.single()
         assertEquals(STTSettings(), bare.sttSettings)
-        assertEquals(OutputScaleMode.FIT, bare.pictureScaleMode)
+        assertEquals(OutputScaleMode.FILL, bare.pictureScaleMode)
     }
 
     /** A version-20 document: the profile carries its own looks, the document a drifted copy. */

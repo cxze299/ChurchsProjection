@@ -233,7 +233,7 @@ internal fun SoftwareVideo(
         Image(
             bitmap = frame,
             contentDescription = null,
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             modifier = modifier
         )
     }

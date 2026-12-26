@@ -251,14 +251,14 @@ class ProfilesRedesignTest {
     fun `the Scale row sets pictures and media for this profile`() {
         profilesTab(profileDocument()) { get ->
             openProfilePage(ProfilePage.Content)
-            onAllNodesWithText("Fill")[0].performScrollTo().performClick()
+            onAllNodesWithText("Fit")[0].performScrollTo().performClick()
             waitForIdle()
             onAllNodesWithText("Stretch")[1].performScrollTo().performClick()
             waitForIdle()
 
-            assertEquals(OutputScaleMode.FILL, get().profile().pictureScaleMode)
+            assertEquals(OutputScaleMode.FIT, get().profile().pictureScaleMode)
             assertEquals(OutputScaleMode.STRETCH, get().profile().mediaScaleMode)
-            assertEquals(OutputScaleMode.FIT, get().pictureSettings.scaleMode, "the document is not touched")
+            assertEquals(OutputScaleMode.FILL, get().pictureSettings.scaleMode, "the document is not touched")
         }
     }
 

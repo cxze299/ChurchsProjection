@@ -61,18 +61,18 @@ internal class MediaTabScope(
     var urlInput by state::urlInput
 
     /**
-     * Toggles play/pause. When an output window is already open and idle (showing nothing),
-     * starting playback also puts the clip live so the standalone window shows the video.
+     * Toggles play/pause. Starting playback always puts the loaded media live on the projection
+     * screen (opening an output window if needed), so playing any media projects it automatically.
      */
     fun togglePlayback(viewModel: MediaViewModel) {
         val output = presenterManager
-        if (!viewModel.isPlaying && output != null && output.showPresenterWindow.value) {
-            if (!output.anythingLive) {
+        if (!viewModel.isPlaying && output != null) {
+            val alreadyLiveOnOutput = output.showPresenterWindow.value &&
+                output.isLive(Presenting.MEDIA) &&
+                output.mediaOnAir == viewModel.mediaUrl
+            if (!alreadyLiveOnOutput) {
                 goLive(viewModel, output)
                 return
-            }
-            if (output.isLive(Presenting.MEDIA) && output.mediaOnAir != viewModel.mediaUrl) {
-                output.setCurrentMedia(viewModel.mediaUrl, viewModel.mediaType)
             }
         }
         viewModel.togglePlayPause()

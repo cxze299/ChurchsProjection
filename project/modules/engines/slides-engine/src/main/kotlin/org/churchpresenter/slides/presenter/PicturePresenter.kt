@@ -54,7 +54,7 @@ fun PicturePresenter(
     animationType: AnimationType = AnimationType.FADE,
     outputRole: String = Constants.OUTPUT_ROLE_NORMAL,
     /** How each picture meets the output -- `PictureSettings.scaleMode`, through `contentScale`. */
-    contentScale: ContentScale = ContentScale.Fit,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val isKey = outputRole == Constants.OUTPUT_ROLE_KEY
     val windowInfo = LocalWindowInfo.current
