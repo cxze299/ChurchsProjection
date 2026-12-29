@@ -74,13 +74,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           # Reads the Gradle cache but never writes it: on Linux only test.yml's `app` job saves one, so
           # main keeps one copy that every job restores from (setup-gradle falls back to the newest
@@ -443,7 +443,7 @@ jobs:
           cp -R project/modules/features/signage/screenshots/. screenshots-compare/signage/
 
       - name: Compare with the base branch
-        uses: reg-viz/reg-actions@f0cccbcab7e7ecf9b0434b719f1e842c97bcd2a7 # v3
+        uses: reg-viz/reg-actions@f9fbc0e836511428c9642b41079e997bf24c44b2 # v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           # What the step above gathered from the two record outputs — `roborazzi.outputDir` in
